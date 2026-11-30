@@ -21,6 +21,7 @@ export type StoryLength = keyof typeof LENGTH_TARGETS;
 export const MIN_AGE = 1;
 
 export const CHILD_PLACEHOLDER = "{{CHILD}}";
+export const CHILD2_PLACEHOLDER = "{{CHILD2}}";
 export const MAX_AGE = 12;
 
 const themeItem = z
@@ -48,11 +49,22 @@ export const storyRequestSchema = z
      * When true the child is the hero. The child's name never reaches the server:
      * the model writes CHILD_PLACEHOLDER and the app substitutes the name on the device.
      */
-    namedHero: z.boolean().default(false),
+    namedHero: z.boolean().optional(),
+    /** How many children are heroes (sibling mode). 1 = {{CHILD}}, 2 = {{CHILD}} and {{CHILD2}}. */
+    heroCount: z.number().int().min(0).max(2).optional(),
+    /** Continue a previous story: its title and the summary the model wrote for it. */
+    previous: z
+      .object({
+        title: z.string().trim().min(1).max(200),
+        summary: z.string().trim().min(1).max(1500),
+        chapter: z.number().int().min(1).max(50).default(1),
+      })
+      .optional(),
   })
   .refine((r) => (r.themes?.length ?? 0) > 0 || !!r.theme, { message: "themes is required", path: ["themes"] })
-  .transform(({ theme, lesson, themes, lessons, ...rest }) => ({
+  .transform(({ theme, lesson, themes, lessons, namedHero, heroCount, ...rest }) => ({
     ...rest,
+    heroCount: heroCount ?? (namedHero ? 1 : 0),
     themes: [...new Set(themes?.length ? themes : [theme!])],
     lessons: [...new Set(lessons ?? (lesson ? [lesson] : []))],
   }));
@@ -62,6 +74,8 @@ export type StoryRequest = z.infer<typeof storyRequestSchema>;
 export interface Story {
   title: string;
   paragraphs: string[];
+  /** 2-4 sentence recap the app sends back to continue the story later. */
+  summary?: string;
 }
 
 export interface StoryResponse extends Story {

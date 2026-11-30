@@ -1,6 +1,6 @@
 // Unit tests for the harness's own story checks, so a red result elsewhere means the app, not the ruler.
 import { describe, expect, it } from "vitest";
-import { LENGTH_TARGETS, type StoryRequest, type StoryResponse } from "../src/contract";
+import { LENGTH_TARGETS, requestThemes, type StoryRequest, type StoryResponse } from "../src/contract";
 import {
   checkLanguage, checkLength, checkReadability, checkSafety, countWords, detectLanguage, evaluateStory,
   failures, fleschKincaidGrade, lix, themeKeywords,
@@ -9,10 +9,10 @@ import { makeStoryText } from "../src/fake-gemini/server";
 
 const story = (req: StoryRequest, words: number, patch: Partial<StoryResponse> = {}): StoryResponse => {
   const s = makeStoryText(words, req.language ?? "en", req.namedHero ? "{{CHILD}}" : undefined);
-  const paragraphs = [`This is a tale about ${req.theme}.`, ...s.paragraphs];
+  const paragraphs = [`This is a tale about ${requestThemes(req).join(" and ")}.`, ...s.paragraphs];
   return {
     title: s.title, paragraphs, wordCount: countWords(paragraphs.join(" ")),
-    age: req.age, theme: req.theme, length: req.length, language: req.language ?? "en", ...patch,
+    age: req.age, themes: requestThemes(req), length: req.length, language: req.language ?? "en", ...patch,
   };
 };
 

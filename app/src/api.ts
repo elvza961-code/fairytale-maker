@@ -28,14 +28,41 @@ export function apiUrl(path: string): string {
   return /^https?:/.test(path) ? path : `${base}${path}`;
 }
 
-/** Asks the server whether the soothing cloud voice is available. */
-export async function serverHasVoice(): Promise<boolean> {
-  if (isDemo()) return false;
+/** What the server offers: the soothing cloud voice and story pictures. */
+export async function serverFeatures(): Promise<{ tts: boolean; images: boolean }> {
+  if (isDemo()) return { tts: false, images: false };
   try {
     const res = await fetch(apiUrl("/api/health"));
-    return res.ok && !!(await res.json()).tts;
+    if (!res.ok) return { tts: false, images: false };
+    const h = await res.json();
+    return { tts: !!h.tts, images: !!h.images };
   } catch {
-    return false;
+    return { tts: false, images: false };
+  }
+}
+
+/** Asks the server whether the soothing cloud voice is available. */
+export async function serverHasVoice(): Promise<boolean> {
+  return (await serverFeatures()).tts;
+}
+
+/**
+ * Asks for one gentle picture for a story. Sends only the name-free title
+ * (with {{CHILD}} placeholders), the model's summary and the themes.
+ * Returns an absolute URL, or null when pictures are off or it failed.
+ */
+export async function requestImage(input: { title: string; summary?: string; themes: string[]; language: Language }): Promise<string | null> {
+  if (isDemo()) return null;
+  try {
+    const res = await fetch(apiUrl("/api/image"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, summary: input.summary?.slice(0, 1500) }),
+    });
+    if (!res.ok) return null;
+    return apiUrl(((await res.json()) as { url: string }).url);
+  } catch {
+    return null;
   }
 }
 
@@ -53,6 +80,14 @@ export interface StoryResult {
   title: string;
   paragraphs: string[];
   wordCount: number;
+  summary?: string;
+}
+
+/** The part before, for "Continue the story". Name-free (placeholders only). */
+export interface PreviousPart {
+  title: string;
+  summary: string;
+  chapter: number;
 }
 
 export type ApiErrorKind = "offline" | "unsafe" | "rate_limited" | "invalid" | "failed";
@@ -64,7 +99,7 @@ export class ApiError extends Error {
 }
 
 export async function requestStory(
-  body: { age: number; themes: string[]; length: StoryLength; language: Language; namedHero: boolean; lessons: Lesson[] },
+  body: { age: number; themes: string[]; length: StoryLength; language: Language; heroCount: number; lessons: Lesson[]; previous?: PreviousPart },
   signal?: AbortSignal,
   timeoutMs = 90_000,
 ): Promise<StoryResult> {
@@ -105,12 +140,12 @@ export async function reportStory(r: { reason: string; title: string; paragraphs
  * Demo build (EXPO_PUBLIC_DEMO=1): writes a sample story on the device with no
  * server, for previews where no API is reachable. Never used in real builds.
  */
-async function demoStory(req: { age: number; themes: string[]; length: StoryLength; language: Language; namedHero: boolean }): Promise<StoryResult> {
+async function demoStory(req: { age: number; themes: string[]; length: StoryLength; language: Language; heroCount: number; previous?: PreviousPart }): Promise<StoryResult> {
   await new Promise((r) => setTimeout(r, 1500));
   if (!req.themes.every((t) => checkTheme(t).ok)) throw new ApiError("unsafe");
   const body = { ...req, theme: req.themes.join(req.language === "sv" ? " och " : " and ") };
   const target = { short: 1000, medium: 1800, long: 3200 }[body.length];
-  const hero = body.namedHero ? "{{CHILD}}" : body.language === "sv" ? "en nyfiken liten vän" : "a curious little friend";
+  const hero = body.heroCount >= 2 ? `{{CHILD}} ${req.language === "sv" ? "och" : "and"} {{CHILD2}}` : body.heroCount === 1 ? "{{CHILD}}" : body.language === "sv" ? "en nyfiken liten vän" : "a curious little friend";
   const sv = body.language === "sv";
   const lines = sv
     ? [
@@ -136,5 +171,8 @@ async function demoStory(req: { age: number; themes: string[]; length: StoryLeng
   }
   paragraphs.push(sv ? "Och så somnade alla, varma och glada. Snipp snapp snut, så var sagan slut." : "And so, snug and happy, everyone drifted off to sleep. The end.");
   const t = body.theme.charAt(0).toUpperCase() + body.theme.slice(1);
-  return { title: sv ? `Sagan om ${t}` : `The Little Tale of ${t}`, paragraphs, wordCount: words + 12 };
+  const base = sv ? `Sagan om ${t}` : `The Little Tale of ${t}`;
+  const part = req.previous ? (sv ? ` (del ${req.previous.chapter + 1})` : ` (part ${req.previous.chapter + 1})`) : "";
+  const summary = sv ? `${hero} hjälper någon i ett land fullt av ${body.theme.toLowerCase()}.` : `${hero} helps someone in a land full of ${body.theme.toLowerCase()}.`;
+  return { title: base + part, paragraphs, wordCount: words + 12, summary };
 }

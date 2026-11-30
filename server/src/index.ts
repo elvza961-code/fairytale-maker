@@ -1,5 +1,5 @@
 import { createApp } from "./app.js";
-import { createModelFromEnv, createTtsFromEnv } from "./providers/index.js";
+import { createImagesFromEnv, createModelFromEnv, createTtsFromEnv } from "./providers/index.js";
 
 function num(v?: string) {
   return v === undefined || v === "" ? undefined : Number(v);
@@ -7,11 +7,15 @@ function num(v?: string) {
 
 const { model, provider, mock } = createModelFromEnv(process.env);
 const tts = createTtsFromEnv(process.env);
+const images = createImagesFromEnv(process.env);
 
 const app = createApp({
   model,
   mock,
   tts,
+  images,
+  imageCacheMb: num(process.env.IMAGE_CACHE_MB),
+  imageLimits: { perHour: num(process.env.IMAGE_LIMIT_PER_HOUR), perDay: num(process.env.IMAGE_LIMIT_PER_DAY) },
   webDir: process.env.WEB_DIR,
   ttsLimits: { perHour: num(process.env.TTS_LIMIT_PER_HOUR), perDay: num(process.env.TTS_LIMIT_PER_DAY) },
   corsOrigin: process.env.CORS_ORIGIN,
@@ -23,4 +27,4 @@ const app = createApp({
   trustProxy: process.env.TRUST_PROXY ? (isNaN(Number(process.env.TRUST_PROXY)) ? process.env.TRUST_PROXY : Number(process.env.TRUST_PROXY)) : undefined,
 });
 const port = Number(process.env.PORT || 8787);
-app.listen(port, () => console.log(`Fairytale Maker API on http://localhost:${port} (stories: ${provider}, voice: ${tts?.name ?? "device"})`));
+app.listen(port, () => console.log(`Fairytale Maker API on http://localhost:${port} (stories: ${provider}, voice: ${tts?.name ?? "device"}, pictures: ${images?.name ?? "off"})`));

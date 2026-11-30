@@ -12,12 +12,17 @@ export const CHILD_PLACEHOLDER = "{{CHILD}}";
 
 export interface StoryRequest {
   age: number; // integer, AGE_MIN-AGE_MAX
-  theme: string; // 2-60 chars
+  /** v2: 1-5 themes, 2-40 chars each, combined into one story. */
+  themes?: string[];
+  /** v1 single theme (still accepted by the server). */
+  theme?: string;
   length: StoryLength;
   /** Story language. Optional on the wire, defaults to "en". */
   language?: StoryLanguage;
   /** Optional moral woven into the story (UAT X9). */
   lesson?: Lesson;
+  /** v2: 0-3 lessons. */
+  lessons?: Lesson[];
   /**
    * When true the child is the hero. The real name never leaves the device: the model writes
    * CHILD_PLACEHOLDER and the app substitutes the name locally (UAT X1/X2).
@@ -30,15 +35,24 @@ export interface StoryResponse {
   paragraphs: string[];
   wordCount: number;
   length: StoryLength;
-  theme: string;
+  themes: string[];
+  lessons?: Lesson[];
   age: number;
   language?: StoryLanguage;
+}
+
+/** The themes a request asks for, normalised the way the server does (v1 theme or v2 themes[]). */
+export function requestThemes(r: StoryRequest): string[] {
+  const list = r.themes?.length ? r.themes : r.theme !== undefined ? [r.theme] : [];
+  return [...new Set(list.map((t) => t.replace(/\s+/g, " ").trim()))];
 }
 
 export const AGE_MIN = 1;
 export const AGE_MAX = 12;
 export const THEME_MIN = 2;
-export const THEME_MAX = 60;
+export const THEME_MAX = 40;
+export const THEMES_MAX = 5;
+export const LESSONS_MAX = 3;
 /** App-side name field (UAT X1): 1-20 letters, å ä ö allowed. */
 export const CHILD_NAME_MAX = 20;
 export const RATE_LIMITS = { perHour: 10, perDay: 30 };

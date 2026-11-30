@@ -8,8 +8,9 @@ const STORY_SCHEMA = {
   properties: {
     title: { type: "string" },
     paragraphs: { type: "array", items: { type: "string" } },
+    summary: { type: "string" },
   },
-  required: ["title", "paragraphs"],
+  required: ["title", "paragraphs", "summary"],
   additionalProperties: false,
 } as const;
 

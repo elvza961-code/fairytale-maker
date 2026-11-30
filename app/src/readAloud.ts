@@ -40,11 +40,16 @@ export function splitSentences(text: string): string[] {
   return parts.map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
-/** Remove anything a voice would read out literally (markdown, placeholders). */
+/**
+ * Remove anything a voice would read out literally (markdown). Name
+ * placeholders are kept: the cloud engine swaps them for the device voice.
+ */
 export function cleanForSpeech(text: string): string {
   return text
-    .replace(/[*_#`~>|]+/g, "")
-    .replace(/\{\{[^}]*\}\}/g, "")
+    // Never read a raw placeholder aloud (names are filled in before this point).
+    .replace(/\{\{CHILD2?\}\}/g, "")
+    .replace(/[*#`~>|]+/g, "")
+    .replace(/(^|\s)_+|_+(\s|$)/g, "$1$2")
     .replace(/\s+/g, " ")
     .trim();
 }

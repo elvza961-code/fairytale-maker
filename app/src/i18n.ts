@@ -19,7 +19,7 @@ const en = {
   ttsHint: "Shows a play button so the story can be read to you.",
   moreOptions: "More options",
   childName: "Child's name (optional)",
-  childNameHint: "Makes your child the hero. It stays on this device and is never sent to our servers.",
+  childNameHint: "Makes your child the hero. Names stay on this device and are never sent to our servers.",
   childNamePlaceholder: "First name",
   lesson: "Gentle lessons (optional)",
   lessonHint: "Pick up to 3.",
@@ -86,7 +86,7 @@ const en = {
   languages: { en: "English", sv: "Svenska" } as Record<Language, string>,
   privacy: "Privacy policy",
   privacyBody:
-    "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, theme, length, lesson and language to our server, which asks an AI model for the story. We don't store your stories on the server or use them for advertising.",
+    "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, themes, length, lessons and language to our server, which asks an AI model for the story. With the soothing online voice, the story text (never names) is sent to our voice provider to create the audio; choose “This device” in Settings to keep it on the phone. For a story picture or the next part of a story, we send the story's title, a short summary and the themes, again never names. We don't store your stories on the server or use them for advertising.",
   gateTitle: "For grown-ups",
   gateBody: (a: string, b: string) => `To continue, what is ${a} times ${b}?`,
   gateWrong: "That's not quite right. Try again.",
@@ -97,6 +97,18 @@ const en = {
     "Fairytale Maker uses an AI model to write each story. We ask it for gentle, age-appropriate stories and check every story, but AI can make mistakes, so please read or listen along with your child. You can report any story from the story screen.",
   consentAgree: "I understand, let's begin",
   wordCount: (n: number) => `${n.toLocaleString("en")} words`,
+  // Developer 1 extras
+  addSibling: "Add a brother or sister",
+  removeSibling: "Remove the second child",
+  siblingName: "Brother's or sister's name",
+  siblingPlaceholder: "Second child's first name",
+  voice: "Storyteller voice",
+  voices: { cloud: "Soothing (online)", device: "This device" },
+  voiceHint: "The online voice gets the story text, never your child's name. Without internet the device voice reads.",
+  continueStory: "Continue the story",
+  continueTitle: (t: string) => `Continue: ${t}`,
+  part: (n: number) => `Part ${n}`,
+  pictureLoading: "Painting a picture…",
 };
 
 export type Strings = typeof en;
@@ -187,7 +199,7 @@ const sv: Strings = {
   languages: { en: "English", sv: "Svenska" },
   privacy: "Integritetspolicy",
   privacyBody:
-    "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, tema, längd, lärdom och språk till vår server, som ber en AI-modell om sagan. Vi sparar inte sagorna på servern och använder dem inte för reklam.",
+    "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, teman, längd, lärdomar och språk till vår server, som ber en AI-modell om sagan. Med den lugna onlinerösten skickas sagans text (aldrig namn) till vår röstleverantör för att skapa ljudet; välj ”Enhetens röst” i Inställningar för att behålla den på telefonen. För en sagobild eller nästa del av en saga skickar vi sagans titel, en kort sammanfattning och teman, även då aldrig namn. Vi sparar inte sagorna på servern och använder dem inte för reklam.",
   gateTitle: "För vuxna",
   gateBody: (a: string, b: string) => `För att fortsätta, vad är ${a} gånger ${b}?`,
   gateWrong: "Inte riktigt. Försök igen.",
@@ -198,6 +210,18 @@ const sv: Strings = {
     "Fairytale Maker använder en AI-modell för att skriva varje saga. Vi ber om snälla, åldersanpassade sagor och kontrollerar varje saga, men AI kan göra misstag, så läs eller lyssna gärna tillsammans med ditt barn. Du kan rapportera en saga från sagovyn.",
   consentAgree: "Jag förstår, nu börjar vi",
   wordCount: (n: number) => `${n.toLocaleString("sv")} ord`,
+  // Developer 1 extras
+  addSibling: "Lägg till ett syskon",
+  removeSibling: "Ta bort det andra barnet",
+  siblingName: "Syskonets namn",
+  siblingPlaceholder: "Andra barnets förnamn",
+  voice: "Berättarröst",
+  voices: { cloud: "Lugn (online)", device: "Enhetens röst" },
+  voiceHint: "Onlinerösten får sagans text, aldrig ditt barns namn. Utan internet läser enhetens röst.",
+  continueStory: "Fortsätt sagan",
+  continueTitle: (t: string) => `Fortsätt: ${t}`,
+  part: (n: number) => `Del ${n}`,
+  pictureLoading: "Målar en bild…",
 };
 
 export const STRINGS: Record<Language, Strings> = { en, sv };
