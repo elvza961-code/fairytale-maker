@@ -85,7 +85,7 @@ const en = {
   languages: { en: "English", sv: "Svenska" } as Record<Language, string>,
   privacy: "Privacy policy",
   privacyBody:
-    "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, theme, length, lesson and language to our server, which asks an AI model for the story. We don't store your stories on the server or use them for advertising.",
+    "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, theme, length, lesson and language to our server, which asks an AI model for the story. We don't store your stories on the server or use them for advertising. If the app crashes, it can send a short technical crash report (never the story or your child's name), which we keep for at most 90 days. You can turn this off under For grown-ups.",
   gateTitle: "For grown-ups",
   gateBody: (a: string, b: string) => `To continue, what is ${a} times ${b}?`,
   gateWrong: "That's not quite right. Try again.",
@@ -124,6 +124,10 @@ const en = {
   goodnights: (name: string) => ["Goodnight, moon.", "Goodnight, stars.", "Goodnight, teddy.", "Goodnight, little toes.", "Goodnight, cosy bed.", `Goodnight, ${name}. Sweet dreams.`],
   sleepyName: "little one",
   tapToWake: "Tap to wake up",
+  crashReports: "Send crash reports",
+  crashReportsHint: "If the app breaks, send a short technical note so we can fix it. Never the story or your child's name.",
+  crashTitle: "Oops, the page got sleepy",
+  crashBody: "Something went wrong. Let's go back and try again.",
 };
 
 export type Strings = typeof en;
@@ -213,7 +217,7 @@ const sv: Strings = {
   languages: { en: "English", sv: "Svenska" },
   privacy: "Integritetspolicy",
   privacyBody:
-    "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, tema, längd, lärdom och språk till vår server, som ber en AI-modell om sagan. Vi sparar inte sagorna på servern och använder dem inte för reklam.",
+    "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, tema, längd, lärdom och språk till vår server, som ber en AI-modell om sagan. Vi sparar inte sagorna på servern och använder dem inte för reklam. Om appen kraschar kan den skicka en kort teknisk felrapport (aldrig sagan eller barnets namn), som vi sparar i högst 90 dagar. Du kan stänga av det under För vuxna.",
   gateTitle: "För vuxna",
   gateBody: (a: string, b: string) => `För att fortsätta, vad är ${a} gånger ${b}?`,
   gateWrong: "Inte riktigt. Försök igen.",
@@ -252,6 +256,10 @@ const sv: Strings = {
   goodnights: (name: string) => ["God natt, månen.", "God natt, stjärnorna.", "God natt, nallen.", "God natt, små tår.", "God natt, mysiga säng.", `God natt, ${name}. Sov gott.`],
   sleepyName: "lilla vän",
   tapToWake: "Tryck för att vakna",
+  crashReports: "Skicka felrapporter",
+  crashReportsHint: "Om appen kraschar skickas en kort teknisk notis så att vi kan rätta felet. Aldrig sagan eller barnets namn.",
+  crashTitle: "Hoppsan, sidan blev sömnig",
+  crashBody: "Något gick fel. Vi går tillbaka och försöker igen.",
 };
 
 export const STRINGS: Record<Language, Strings> = { en, sv };

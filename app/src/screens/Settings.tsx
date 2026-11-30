@@ -27,6 +27,8 @@ export function Settings({
   onNightlyLimit,
   routineAfterStory,
   onRoutineAfterStory,
+  crashReports,
+  onCrashReports,
 }: {
   p: Palette;
   s: Strings;
@@ -46,6 +48,8 @@ export function Settings({
   onNightlyLimit: (n: number) => void;
   routineAfterStory: boolean;
   onRoutineAfterStory: (b: boolean) => void;
+  crashReports: boolean;
+  onCrashReports: (b: boolean) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [gate, setGate] = useState<"closed" | "asking" | "open">("closed");
@@ -107,6 +111,7 @@ export function Settings({
               options={LIMIT_OPTIONS.map((n) => ({ value: String(n), label: n === 0 ? s.noLimit : String(n) }))}
             />
           </View>
+          <ToggleRow p={p} label={s.crashReports} hint={s.crashReportsHint} value={crashReports} onChange={onCrashReports} />
           <View>
             <Label p={p} hint={s.serverUrlHint}>
               {s.serverUrl}

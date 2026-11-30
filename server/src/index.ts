@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { fileCrashSink } from "./crash.js";
 import { createModelFromEnv, createTtsFromEnv } from "./providers/index.js";
 
 function num(v?: string) {
@@ -13,6 +14,8 @@ const app = createApp({
   mock,
   tts,
   webDir: process.env.WEB_DIR,
+  // Crash reports: kept 90 days in CRASH_DIR, or one log line each when unset.
+  onCrash: process.env.CRASH_DIR ? fileCrashSink(process.env.CRASH_DIR) : undefined,
   ttsLimits: { perHour: num(process.env.TTS_LIMIT_PER_HOUR), perDay: num(process.env.TTS_LIMIT_PER_DAY) },
   corsOrigin: process.env.CORS_ORIGIN,
   limits: {

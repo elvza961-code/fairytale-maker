@@ -21,6 +21,10 @@ import { toggleFavourite, trimLibrary } from "./src/favourites";
 import { cloudUnits } from "./src/offlineMatch";
 import { deleteStoryAudio, offlineVoiceSupported, saveStoryAudio } from "./src/offlineVoice";
 import { limitReached, recordStory } from "./src/usageCap";
+import { installCrashReporting, setCrashContext } from "./src/crashReport";
+import { CrashBoundary } from "./src/screens/CrashBoundary";
+
+installCrashReporting();
 import { defaultSettings, loadLibrary, loadSettings, newId, saveLibrary, saveSettings, type Settings } from "./src/storage";
 import { normaliseTheme, personalise, sceneForTheme, storyThemes, type Language, type SavedStory } from "./src/story";
 import { BEDTIME, DARK, LIGHT, MAX_WIDTH } from "./src/theme";
@@ -84,6 +88,9 @@ function Main() {
     setRoute(r);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
+
+  // Crash reports read the latest settings; the child's name is scrubbed before sending.
+  setCrashContext(() => ({ enabled: settings?.crashReports ?? false, names: [settings?.lastForm.childName ?? ""], route }));
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: scheme === "dark" ? "#000" : "#F2F2F7" }} />;
 
@@ -240,6 +247,8 @@ function Main() {
         onNightlyLimit={(nightlyLimit) => update({ nightlyLimit })}
         routineAfterStory={settings.routineAfterStory ?? false}
         onRoutineAfterStory={(routineAfterStory) => update({ routineAfterStory })}
+        crashReports={settings.crashReports ?? true}
+        onCrashReports={(crashReports) => update({ crashReports })}
       />
     );
   else content = <Home p={p} s={s} form={form} onChange={(lastForm) => update({ lastForm })} onCreate={create} onSettings={() => go("settings")} limitPanel={overLimit ? <NightlyLimitReached p={p} s={s} onLibrary={() => go("library")} /> : undefined} />;
@@ -274,7 +283,11 @@ function Main() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110, paddingHorizontal: 16 }}
         >
-          <View style={{ width: "100%", maxWidth: MAX_WIDTH, alignSelf: "center" }}>{content}</View>
+          <View style={{ width: "100%", maxWidth: MAX_WIDTH, alignSelf: "center" }}>
+            <CrashBoundary key={route} p={p} s={s} onReset={() => go("home")}>
+              {content}
+            </CrashBoundary>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
       {showTabs && (

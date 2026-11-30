@@ -4,6 +4,7 @@ import rateLimit from "express-rate-limit";
 import { GenerationError, generateStory, type StoryModel } from "./generator.js";
 import { checkTheme } from "./safety.js";
 import { AudioCache, type TtsProvider } from "./tts.js";
+import { crashSchema, scrubCrash, type CrashRecord } from "./crash.js";
 import { z } from "zod";
 import { LANGUAGES, storyRequestSchema, storyWordCount, type StoryResponse } from "./story.js";
 
@@ -24,6 +25,8 @@ export interface AppOptions {
   ttsLimits?: { perHour?: number; perDay?: number };
   /** Where "Report this story" submissions go. Defaults to a console log. */
   onReport?: (report: StoryReport) => void;
+  /** Where crash reports go (already scrubbed). Defaults to one console line. */
+  onCrash?: (crash: CrashRecord) => void;
 }
 
 export interface StoryReport {
@@ -115,6 +118,17 @@ export function createApp(opts: AppOptions) {
     }
     res.set({ "Content-Type": audio.mime, "Cache-Control": "public, max-age=86400", "Content-Length": String(audio.audio.length) });
     res.send(audio.audio);
+  });
+
+  // Crash reports from the app: no IP kept, scrubbed again here, small and rate limited.
+  app.post("/api/crash", limiter(3_600_000, 30), (req, res) => {
+    const parsed = crashSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_input" });
+      return;
+    }
+    (opts.onCrash ?? ((c) => console.log("[crash]", JSON.stringify(c))))(scrubCrash(parsed.data));
+    res.status(204).end();
   });
 
   app.post("/api/report", limiter(3_600_000, 20), (req, res) => {

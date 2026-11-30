@@ -19,6 +19,8 @@ export interface Settings {
   storyLog: string[];
   /** Start the goodnight routine automatically when read-aloud finishes. */
   routineAfterStory: boolean;
+  /** Send scrubbed crash reports to our server (grown-ups can turn it off). */
+  crashReports: boolean;
 }
 
 /** Reading speeds offered in Settings. */
@@ -34,7 +36,7 @@ const LIBRARY = "fm.library.v1";
 export const DEFAULT_FORM: StoryForm = { childName: "", age: null, themes: [], length: null, tts: false, lessons: [] };
 
 export function defaultSettings(language: Language): Settings {
-  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", nightlyLimit: 0, storyLog: [], routineAfterStory: false };
+  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", nightlyLimit: 0, storyLog: [], routineAfterStory: false, crashReports: true };
 }
 
 export async function loadSettings(fallbackLanguage: Language): Promise<Settings> {
