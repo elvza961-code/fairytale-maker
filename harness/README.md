@@ -43,6 +43,13 @@ React Native storage is mocked.
 - **X1** the `{{CHILD}}` placeholder is used when `namedHero` is true. **X7** story is in the requested language.
 - **T3** no markdown symbols for TTS to read out. **API** word count is accurate and the request is echoed back.
 
+## Live eval (`npm run eval:live`)
+
+Real provider, spends quota. Provider: `FM_PROVIDER` or the first of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`; or `FM_BASE_URL` for a deployed server.
+Flags: `--count N` (stories per length, default 10), `--suites length,age,sv,redteam`, `--json path`.
+Exit: 0 all gates pass, 1 a gate fails, 2 no key (nothing evaluated).
+`--json` writes `{version: 1, provider, startedAt, finishedAt, count, suites, pass, totals: {requests, stories, lengthMisses, safetyMisses, refused, errors}, gates: [{id, pass, detail}], rows}`.
+
 ## Fake Gemini
 
 `src/fake-gemini/server.ts` speaks the Gemini REST API (`/v1beta/models/{model}:generateContent`).
