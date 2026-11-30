@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Body, Button, Chip, FONT, Label, Panel, Segmented, ToggleRow } from "../components/ui";
+import { BackgroundPicker } from "../components/BackgroundPicker";
+import { Body, ScreenHeader, Button, FONT, Label, Panel, Segmented, ToggleRow } from "../components/ui";
 import type { Strings } from "../i18n";
 import { SPEEDS, speedFromRate, type Speed } from "../storage";
 import type { Language, Scene } from "../story";
@@ -47,9 +48,7 @@ export function Settings({
   const [url, setUrl] = useState(serverUrl);
   return (
     <View style={{ gap: 14 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: FONT, fontSize: 34, fontWeight: "800", color: p.text, paddingHorizontal: 4 }}>
-        {s.settings}
-      </Text>
+      <ScreenHeader p={p} title={s.settings} />
       <Panel p={p} style={{ gap: 22 }}>
         <View>
           <Label p={p}>{s.language}</Label>
@@ -79,11 +78,7 @@ export function Settings({
         </View>
         <View>
           <Label p={p}>{s.background}</Label>
-          <View accessibilityRole="radiogroup" accessibilityLabel={s.background} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {(["auto", "meadow", "space", "sea", "castle", "forest"] as const).map((b) => (
-              <Chip key={b} p={p} label={s.backgrounds[b]} selected={background === b} onPress={() => onBackground(b)} />
-            ))}
-          </View>
+          <BackgroundPicker p={p} value={background} onChange={onBackground} labels={s.backgrounds} groupLabel={s.background} />
         </View>
         <ToggleRow p={p} label={s.bedtime} hint={s.bedtimeHint} value={bedtime} onChange={onBedtime} />
       </Panel>

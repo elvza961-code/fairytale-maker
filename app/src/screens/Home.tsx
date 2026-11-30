@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Text, TextInput, View } from "react-native";
-import { Body, Button, Chip, ErrorText, FONT, IconButton, Label, Panel, Segmented, ToggleRow } from "../components/ui";
+import { Body, Button, Chip, ErrorText, FONT, IconButton, Label, Panel, ScreenHeader, Segmented, ToggleRow } from "../components/ui";
 import type { Strings } from "../i18n";
 import { LENGTH_PAGES, LESSONS, MAX_AGE, MAX_LESSONS, MAX_THEMES, MIN_AGE, normaliseTheme, validateCustomTheme, validateForm, type FormError, type Lesson, type StoryForm, type StoryLength } from "../story";
 import type { Palette } from "../theme";
@@ -51,17 +51,7 @@ export function Home({
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 4, marginBottom: 2, gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={{ fontFamily: FONT, fontSize: 34, fontWeight: "800", color: p.text, letterSpacing: -0.5 }}>
-            {s.appName}
-          </Text>
-          <Body p={p} style={{ color: p.textMuted }}>
-            {s.tagline}
-          </Body>
-        </View>
-        <IconButton p={p} icon="settings-outline" label={s.settings} onPress={onSettings} />
-      </View>
+      <ScreenHeader p={p} title={s.appName} subtitle={s.tagline} right={<IconButton p={p} icon="settings-outline" label={s.settings} onPress={onSettings} />} />
 
       <Panel p={p} style={{ gap: 20 }}>
         <View>

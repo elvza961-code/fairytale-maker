@@ -1,7 +1,7 @@
 import * as Speech from "expo-speech";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Image, Modal, Pressable, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
+import { Image, Modal, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
 import { reportStory } from "../api";
 import { Body, Button, Chip, FONT, IconButton, Panel } from "../components/ui";
 import { VOICE_LANG, type Strings } from "../i18n";
@@ -9,7 +9,7 @@ import { createCloudEngine } from "../cloudVoice";
 import { ReadAloud, splitSentences, startSleepTimer, type PlayerState, type SpeechEngine } from "../readAloud";
 import { buildReadingUnits } from "../readingUnits";
 import { personalise, type SavedStory } from "../story";
-import type { Palette } from "../theme";
+import { SPACE, TYPE, type Palette } from "../theme";
 
 const expoEngine: SpeechEngine = {
   speak: (text, o) => Speech.speak(text, { language: o.language, rate: o.rate, volume: o.volume, onDone: o.onDone, onStopped: o.onStopped, onError: o.onError as () => void }),
@@ -120,7 +120,7 @@ export function StoryScreen({
   useEffect(() => setPicFailed(false), [story.imageUrl]);
   const [reported, setReported] = useState(false);
 
-  const fontSize = Math.round(19 * textScale);
+  const fontSize = Math.round(TYPE.story.fontSize * textScale);
   const playing = player.status === "playing";
 
   return (
@@ -178,7 +178,7 @@ export function StoryScreen({
           ) : null}
           <Text
             accessibilityRole="header"
-            style={{ fontFamily: FONT, fontSize: Math.round(30 * textScale), lineHeight: Math.round(36 * textScale), fontWeight: "800", color: p.text, backgroundColor: currentPara === -1 ? p.highlight : "transparent", borderRadius: 6 }}
+            style={{ fontFamily: FONT, fontSize: Math.round(TYPE.storyTitle.fontSize * textScale), lineHeight: Math.round(TYPE.storyTitle.lineHeight * textScale), fontWeight: "800", letterSpacing: TYPE.storyTitle.letterSpacing, color: p.text, backgroundColor: currentPara === -1 ? p.highlight : "transparent", borderRadius: 6 }}
           >
             {title}
           </Text>
@@ -195,7 +195,7 @@ export function StoryScreen({
               <Text
                 key={pi}
                 onLayout={(e) => (paraY.current[pi] = e.nativeEvent.layout.y)}
-                style={{ fontFamily: FONT, fontSize, lineHeight: Math.round(fontSize * 1.55), color: p.text, marginBottom: Math.round(fontSize * 0.9) }}
+                style={{ fontFamily: FONT, fontSize, lineHeight: Math.round(fontSize * 1.6), color: p.text, marginBottom: Math.round(fontSize * 0.9) }}
               >
                 {parts.map((sent, si) => (
                   <Text key={si} style={(cloudVoice ? currentPara === pi : start + si === current) ? { backgroundColor: p.highlight, borderRadius: 4 } : undefined}>
@@ -206,12 +206,20 @@ export function StoryScreen({
               </Text>
             );
           })}
+          {/* A soft closing ornament so the story feels finished, like the last page of a picture book. */}
+          <View accessibilityRole="text" accessibilityLabel={s.theEnd} style={{ flexDirection: "row", alignItems: "center", gap: SPACE.sm, marginTop: SPACE.xs }}>
+            <View style={{ flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: p.accent, opacity: 0.3 }} />
+            <Text accessible={false} style={{ fontFamily: FONT, ...TYPE.callout, color: p.accent, fontStyle: "italic" }}>
+              ✦ {s.theEnd} ✦
+            </Text>
+            <View style={{ flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: p.accent, opacity: 0.3 }} />
+          </View>
         </Panel>
       </View>
 
       <Button p={p} kind="secondary" icon="arrow-forward-circle-outline" title={s.continueStory} onPress={onContinue} />
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <Button p={p} kind="plain" icon="flag-outline" title={reported ? s.reportThanks : s.report} disabled={reported} onPress={() => setReporting(true)} style={{ flex: 1 }} />
+        <Button p={p} kind="secondary" icon="flag-outline" title={reported ? s.reportThanks : s.report} disabled={reported} onPress={() => setReporting(true)} style={{ flex: 1 }} />
         <Button p={p} icon="sparkles" title={s.newStory} onPress={onNew} style={{ flex: 1 }} />
       </View>
 
