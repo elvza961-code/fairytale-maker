@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { Body, Button, FONT, Panel } from "../components/ui";
 import { reportCrash } from "../crashReport";
 import type { Strings } from "../i18n";
-import type { Palette } from "../theme";
+import { SPACE, TYPE, type Palette } from "../theme";
 
 /** Catches a screen that fails to draw, reports it (if allowed) and offers a gentle way back. */
 export class CrashBoundary extends Component<{ p: Palette; s: Strings; onReset: () => void; children: ReactNode }, { failed: boolean }> {
@@ -19,11 +19,11 @@ export class CrashBoundary extends Component<{ p: Palette; s: Strings; onReset: 
     if (!this.state.failed) return this.props.children;
     return (
       <View style={{ paddingTop: 40 }}>
-        <Panel p={p} style={{ alignItems: "center", gap: 12 }}>
+        <Panel p={p} style={{ alignItems: "center", gap: SPACE.sm }}>
           <Text accessible={false} style={{ fontSize: 44 }}>
             🌙
           </Text>
-          <Text accessibilityRole="header" style={{ fontFamily: FONT, fontSize: 20, fontWeight: "700", color: p.text, textAlign: "center" }}>
+          <Text accessibilityRole="header" style={{ fontFamily: FONT, ...TYPE.title, color: p.text, textAlign: "center" }}>
             {s.crashTitle}
           </Text>
           <Body p={p} style={{ color: p.textMuted, textAlign: "center" }}>

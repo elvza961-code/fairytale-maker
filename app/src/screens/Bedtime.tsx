@@ -5,13 +5,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, FONT, Panel } from "../components/ui";
 import { VOICE_LANG, type Strings } from "../i18n";
 import type { Language } from "../story";
-import type { Palette } from "../theme";
+import { MOTION, SPACE, TYPE, type Palette } from "../theme";
 
 /** Goodnight routine timings (ms). Breathing: 4s in, 4s out, five times = 40s; then six goodnights. */
-export const BREATH_MS = 4000;
+export const BREATH_MS = MOTION.breathe;
 export const BREATHS = 5;
 export const GOODNIGHT_MS = 4500;
-export const FADE_MS = 3000;
+export const FADE_MS = MOTION.bedtimeFade;
 
 type Phase = "breathe" | "goodnight" | "dark";
 
@@ -110,19 +110,19 @@ export function Bedtime({
 
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 40 }}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: SPACE.xl, gap: SPACE.xxl + SPACE.xs }}>
         <Animated.View
           accessible={false}
           style={{ width: 180, height: 180, borderRadius: 90, backgroundColor: p.accent, opacity: phase === "breathe" ? 0.25 : 0.12, transform: [{ scale }] }}
         />
-        <Panel p={p} style={{ maxWidth: 420, width: "100%", alignItems: "center", paddingVertical: 24 }}>
-          <Text accessibilityLiveRegion="polite" style={{ fontFamily: FONT, fontSize: 22, lineHeight: 30, fontWeight: "600", color: p.text, textAlign: "center" }}>
+        <Panel p={p} style={{ maxWidth: 420, width: "100%", alignItems: "center", paddingVertical: SPACE.xl }}>
+          <Text accessibilityLiveRegion="polite" style={{ fontFamily: FONT, ...TYPE.title, fontSize: 22, fontWeight: "600", color: p.text, textAlign: "center" }}>
             {text}
           </Text>
         </Panel>
       </View>
       {phase !== "dark" && (
-        <View style={{ position: "absolute", top: insets.top + 12, right: 16 }}>
+        <View style={{ position: "absolute", top: insets.top + SPACE.sm, right: SPACE.md }}>
           <Button p={p} kind="plain" title={s.skip} onPress={finish} />
         </View>
       )}
