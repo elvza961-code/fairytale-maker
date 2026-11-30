@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { RADIUS, type Palette } from "../theme";
+import { RADIUS, SPACE, TYPE, type Palette } from "../theme";
 
 export const FONT = Platform.select({
   ios: "System",
@@ -198,6 +198,42 @@ export function ToggleRow({ p, label, hint, value, onChange }: { p: Palette; lab
         </Label>
       </View>
       <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: p.accent, false: p.field }} thumbColor="#FFFFFF" {...({ activeThumbColor: "#FFFFFF" } as object)} />
+    </View>
+  );
+}
+
+/**
+ * Screen title on a frosted panel, so even the big title never sits straight on the scene
+ * (DESIGN.md: "all text on a panel"). Optional subtitle and a right-hand accessory such as an IconButton.
+ */
+export function ScreenHeader({ p, title, subtitle, right }: { p: Palette; title: string; subtitle?: string; right?: ReactNode }) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACE.sm,
+        backgroundColor: p.panel,
+        borderColor: p.panelBorder,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: RADIUS,
+        paddingVertical: SPACE.sm,
+        paddingLeft: SPACE.lg,
+        paddingRight: right ? SPACE.sm : SPACE.lg,
+        shadowColor: "#000",
+        shadowOpacity: p.mode === "light" ? 0.06 : 0.25,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 2,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT, ...TYPE.largeTitle, color: p.text }}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={{ fontFamily: FONT, ...TYPE.body, color: p.textMuted, marginTop: 2 }}>{subtitle}</Text> : null}
+      </View>
+      {right}
     </View>
   );
 }

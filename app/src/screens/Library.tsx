@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
-import { Body, FONT, IconButton, Panel } from "../components/ui";
+import { Body, ScreenHeader, FONT, IconButton, Panel } from "../components/ui";
 import type { Strings } from "../i18n";
 import { personalise, type SavedStory } from "../story";
 import type { Palette } from "../theme";
@@ -9,9 +9,7 @@ import { StoryMeta } from "./Story";
 export function Library({ p, s, stories, childName, onOpen, onDelete }: { p: Palette; s: Strings; stories: SavedStory[]; childName: string; onOpen: (st: SavedStory) => void; onDelete: (id: string) => void }) {
   return (
     <View style={{ gap: 12 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: FONT, fontSize: 34, fontWeight: "800", color: p.text, paddingHorizontal: 4 }}>
-        {s.library}
-      </Text>
+      <ScreenHeader p={p} title={s.library} />
       {stories.length === 0 ? (
         <Panel p={p} style={{ alignItems: "center", paddingVertical: 36 }}>
           <Text accessible={false} style={{ fontSize: 48 }}>
