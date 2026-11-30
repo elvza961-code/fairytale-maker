@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { RADIUS, SPACE, TYPE, type Palette } from "../theme";
+import { RADIUS, SPACE, TOUCH, TYPE, type Palette } from "../theme";
 
 export const FONT = Platform.select({
   ios: "System",
@@ -190,15 +190,26 @@ export function Segmented<T extends string>({ p, options, value, onChange, label
 }
 
 export function ToggleRow({ p, label, hint, value, onChange }: { p: Palette; label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  // The whole row (label, hint and switch) is one 48-pt+ target, announced as a switch.
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1 }}>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value }}
+      aria-checked={value}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: TOUCH, opacity: pressed ? 0.85 : 1 })}
+    >
+      <View style={{ flex: 1 }} pointerEvents="none">
         <Label p={p} hint={hint}>
           {label}
         </Label>
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: p.accent, false: p.field }} thumbColor="#FFFFFF" {...({ activeThumbColor: "#FFFFFF" } as object)} />
-    </View>
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Switch value={value} trackColor={{ true: p.accent, false: p.field }} thumbColor="#FFFFFF" {...({ activeThumbColor: "#FFFFFF" } as object)} />
+      </View>
+    </Pressable>
   );
 }
 
