@@ -199,6 +199,17 @@ export function ToggleRow({ p, label, hint, value, onChange }: { p: Palette; lab
       accessibilityState={{ checked: value }}
       aria-checked={value}
       onPress={() => onChange(!value)}
+      // Web: switches toggle with Space as well as Enter (react-native-web only maps Enter).
+      {...(Platform.OS === "web"
+        ? {
+            onKeyDown: (e: { key?: string; nativeEvent?: { key?: string }; preventDefault?: () => void }) => {
+              if ((e.key ?? e.nativeEvent?.key) === " ") {
+                e.preventDefault?.();
+                onChange(!value);
+              }
+            },
+          }
+        : {})}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: TOUCH, opacity: pressed ? 0.85 : 1 })}
     >
       <View style={{ flex: 1 }} pointerEvents="none">
