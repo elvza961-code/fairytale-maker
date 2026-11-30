@@ -10,12 +10,17 @@ import type { Language } from "./story";
  * If the server voice fails, it hands the rest of the story to `fallback`
  * (the device voice) so reading never stops.
  */
-export function createCloudEngine(language: Language, storyTitle: string, fallback: SpeechEngine): SpeechEngine {
+export function createCloudEngine(
+  language: Language,
+  storyTitle: string,
+  fallback: SpeechEngine,
+): SpeechEngine {
   const urls = new Map<string, Promise<string>>();
   let player: AudioPlayer | null = null;
   let sub: { remove(): void } | null = null;
-  let usingFallback = false;
+  let onFallbackNow = false;
   let cloudBroken = false;
+  let run = 0;
 
   void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: "doNotMix" }).catch(() => {});
 
@@ -28,6 +33,13 @@ export function createCloudEngine(language: Language, storyTitle: string, fallba
     }
     return p;
   };
+
+  /**
+   * Units come from buildReadingUnits(), which never puts a name or placeholder in
+   * cloud text. As a second guard, any placeholder that slips through is dropped
+   * here, so it can never reach the server.
+   */
+  const segments = (text: string) => text.split(/\{\{CHILD2?\}\}/).filter((x) => x.trim() !== "");
 
   const release = () => {
     sub?.remove();
@@ -46,58 +58,70 @@ export function createCloudEngine(language: Language, storyTitle: string, fallba
   return {
     speak(text, o) {
       release();
-      usingFallback = false;
-      if (cloudBroken) {
-        usingFallback = true;
-        fallback.speak(text, o);
-        return;
-      }
-      urlFor(text)
-        .then((uri) => {
-          const p = createAudioPlayer({ uri });
-          player = p;
-          p.volume = o.volume;
-          try {
-            p.setPlaybackRate(o.rate);
-          } catch {
-            // some platforms only accept the rate after loading
-          }
-          try {
-            p.setActiveForLockScreen(true, { title: storyTitle, artist: "Fairytale Maker" });
-          } catch {
-            // lock-screen controls are optional
-          }
-          sub = p.addListener("playbackStatusUpdate", (st) => {
-            if (st.didJustFinish) {
-              release();
-              o.onDone();
+      const my = ++run;
+      const segs = segments(text);
+      let i = 0;
+      const next = () => {
+        if (my !== run) return;
+        release();
+        if (i >= segs.length) {
+          o.onDone();
+          return;
+        }
+        const seg = segs[i++];
+        const device = (t: string) => {
+          onFallbackNow = true;
+          fallback.speak(t, { ...o, onDone: next });
+        };
+        if (cloudBroken) return device(seg);
+        onFallbackNow = false;
+        urlFor(seg)
+          .then((uri) => {
+            if (my !== run) return;
+            const p = createAudioPlayer({ uri });
+            player = p;
+            p.volume = o.volume;
+            try {
+              p.setPlaybackRate(o.rate);
+            } catch {
+              // some platforms only accept the rate after loading
             }
+            try {
+              p.setActiveForLockScreen(true, { title: storyTitle, artist: "Fairytale Maker" });
+            } catch {
+              // lock-screen controls are optional
+            }
+            sub = p.addListener("playbackStatusUpdate", (st) => {
+              if (st.didJustFinish) next();
+            });
+            p.play();
+          })
+          .catch(() => {
+            // Server voice unavailable: carry on with the device voice.
+            cloudBroken = true;
+            if (my === run) device(seg);
           });
-          p.play();
-        })
-        .catch(() => {
-          // Server voice unavailable: carry on with the device voice.
-          cloudBroken = true;
-          usingFallback = true;
-          fallback.speak(text, o);
-        });
+      };
+      next();
     },
     stop() {
+      run++;
       release();
       void fallback.stop();
     },
     pause() {
-      if (usingFallback || !player) return false;
+      if (onFallbackNow || !player) return false;
       player.pause();
       return true;
     },
     resume() {
-      if (usingFallback || !player) return false;
+      if (onFallbackNow || !player) return false;
       player.play();
       return true;
     },
     prefetch(text) {
-      if (!cloudBroken) void urlFor(text).catch(() => {});
+      if (cloudBroken) return;
+      for (const seg of segments(text)) void urlFor(seg).catch(() => {});
     },
     setVolume(v) {
       if (player) player.volume = v;

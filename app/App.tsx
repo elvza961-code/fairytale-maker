@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useColorScheme, View, type ScrollViewInstance } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, requestStory, serverHasVoice, setServerUrl, type ApiErrorKind } from "./src/api";
+import { ApiError, requestImage, requestStory, serverFeatures, setServerUrl, type ApiErrorKind, type PreviousPart } from "./src/api";
 import { Background } from "./src/components/Background";
 import { FONT } from "./src/components/ui";
 import { STRINGS } from "./src/i18n";
@@ -15,7 +15,7 @@ import { Library } from "./src/screens/Library";
 import { Settings as SettingsScreen } from "./src/screens/Settings";
 import { StoryScreen } from "./src/screens/Story";
 import { defaultSettings, loadLibrary, loadSettings, newId, saveLibrary, saveSettings, type Settings } from "./src/storage";
-import { normaliseTheme, sceneForTheme, storyThemes, type Language, type SavedStory } from "./src/story";
+import { heroNames, normaliseTheme, sceneForTheme, storyThemes, type Language, type SavedStory } from "./src/story";
 import { BEDTIME, DARK, LIGHT, MAX_WIDTH } from "./src/theme";
 
 type Route = "home" | "writing" | "error" | "story" | "library" | "settings";
@@ -40,6 +40,14 @@ function Main() {
   const [error, setError] = useState<ApiErrorKind>("failed");
   const [reading, setReading] = useState(false);
   const [cloudVoice, setCloudVoice] = useState(false);
+  const [pictures, setPictures] = useState(false);
+  const [painting, setPainting] = useState<string | null>(null);
+  const lastAfter = useRef<SavedStory | undefined>(undefined);
+  const checkServer = () =>
+    void serverFeatures().then((f) => {
+      setCloudVoice(f.tts);
+      setPictures(f.images);
+    });
   const inFlight = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -48,7 +56,7 @@ function Main() {
       setServerUrl(s.serverUrl);
       setSettings(s);
       setLibrary(l);
-      void serverHasVoice().then(setCloudVoice);
+      checkServer();
     });
   }, []);
 
@@ -78,37 +86,67 @@ function Main() {
   const scene =
     settings.background !== "auto" ? settings.background : sceneForTheme(route === "story" && story ? storyThemes(story) : form.themes);
 
-  const create = async () => {
+  /** Paints the story picture in the background; the story is readable straight away. */
+  const paint = async (st: SavedStory) => {
+    setPainting(st.id);
+    const url = await requestImage({ title: st.title, summary: st.summary, themes: st.themes, language: st.language });
+    setPainting((cur) => (cur === st.id ? null : cur));
+    if (!url) return;
+    const withPic = { ...st, imageUrl: url };
+    setStory((cur) => (cur?.id === st.id ? withPic : cur));
+    setLibrary((cur) => {
+      const next = cur.map((x) => (x.id === st.id ? withPic : x));
+      void saveLibrary(next);
+      return next;
+    });
+  };
+
+  /** Create a new story, or (with `after`) the next part of an existing one. */
+  const create = async (after?: SavedStory) => {
+    lastAfter.current = after;
     // One generation at a time, however fast Create is tapped (UAT F8).
     if (inFlight.current) return;
     inFlight.current = true;
     go("writing");
     try {
       const themes = form.themes.map(normaliseTheme);
+      // Only how many heroes there are is sent, never who they are.
+      const heroes = after ? (after.heroes ?? heroNames(form.childNames)) : heroNames(form.childNames);
+      const heroCount = heroes.length;
+      // The part before travels as its name-free title and summary only.
+      const previous: PreviousPart | undefined = after
+        ? { title: after.title, summary: after.summary || after.paragraphs.slice(-2).join(" ").slice(0, 1500), chapter: after.chapter ?? 1 }
+        : undefined;
       const res = await requestStory({
-        age: form.age!,
-        themes,
-        length: form.length!,
-        language: settings.language,
-        namedHero: !!form.childName.trim(),
-        lessons: form.lessons,
+        age: after?.age ?? form.age!,
+        themes: after ? after.themes : themes,
+        length: after?.length ?? form.length!,
+        language: after?.language ?? settings.language,
+        heroCount,
+        lessons: after ? (after.lessons ?? []) : form.lessons,
+        ...(previous ? { previous } : {}),
       });
       const saved: SavedStory = {
         id: newId(),
         createdAt: new Date().toISOString(),
         title: res.title,
         paragraphs: res.paragraphs,
+        heroes,
         wordCount: res.wordCount,
-        age: form.age!,
-        themes,
-        lessons: form.lessons,
-        length: form.length!,
-        language: settings.language,
-        tts: form.tts,
+        summary: res.summary,
+        age: after?.age ?? form.age!,
+        themes: after ? after.themes : themes,
+        lessons: after ? after.lessons : form.lessons,
+        length: after?.length ?? form.length!,
+        language: after?.language ?? settings.language,
+        tts: after?.tts ?? form.tts,
+        seriesId: after ? (after.seriesId ?? after.id) : undefined,
+        chapter: after ? (after.chapter ?? 1) + 1 : undefined,
       };
       setLib([saved, ...library].slice(0, 200));
       setStory(saved);
       go("story");
+      if (pictures) void paint(saved);
     } catch (e) {
       setError(e instanceof ApiError ? e.kind : "failed");
       go("error");
@@ -127,21 +165,23 @@ function Main() {
   let content: React.ReactNode;
   if (onboarding) content = onboarding;
   else if (route === "writing") content = <Writing p={p} s={s} />;
-  else if (route === "error") content = <GenerationError p={p} s={s} kind={error} onRetry={create} onBack={() => go("home")} />;
+  else if (route === "error") content = <GenerationError p={p} s={s} kind={error} onRetry={() => void create(lastAfter.current)} onBack={() => go("home")} />;
   else if (route === "story" && story)
     content = (
       <StoryScreen
         p={p}
         s={s}
         story={story}
-        childName={form.childName}
+        childNames={story.heroes ?? form.childNames}
         bedtime={settings.bedtime}
         rate={settings.rate}
-        cloudVoice={cloudVoice}
+        cloudVoice={cloudVoice && settings.voice === "cloud"}
         textScale={settings.textScale}
         onTextScale={(textScale) => update({ textScale })}
         onBedtime={(bedtime) => update({ bedtime })}
         onNew={() => go("home")}
+        onContinue={() => void create(story)}
+        painting={painting === story.id}
         onReadingChange={setReading}
         scrollRef={scrollRef}
       />
@@ -152,7 +192,7 @@ function Main() {
         p={p}
         s={s}
         stories={library}
-        childName={form.childName}
+        childNames={form.childNames}
         onOpen={(st) => {
           setStory(st);
           go("story");
@@ -170,6 +210,8 @@ function Main() {
         rate={settings.rate}
         serverUrl={settings.serverUrl}
         background={settings.background}
+        voice={settings.voice}
+        onVoice={(voice) => update({ voice })}
         onBackground={(background) => update({ background })}
         storyCount={library.length}
         onLanguage={(language) => update({ language })}
@@ -178,12 +220,12 @@ function Main() {
         onServerUrl={(serverUrl) => {
           setServerUrl(serverUrl);
           update({ serverUrl });
-          void serverHasVoice().then(setCloudVoice);
+          checkServer();
         }}
         onDeleteAll={() => setLib([])}
       />
     );
-  else content = <Home p={p} s={s} form={form} onChange={(lastForm) => update({ lastForm })} onCreate={create} onSettings={() => go("settings")} />;
+  else content = <Home p={p} s={s} form={form} onChange={(lastForm) => update({ lastForm })} onCreate={() => void create()} onSettings={() => go("settings")} />;
 
   const tab = route === "library" ? "library" : route === "settings" ? "settings" : "home";
   const showTabs = !onboarding && route !== "writing";

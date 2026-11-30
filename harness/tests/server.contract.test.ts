@@ -179,7 +179,12 @@ describe.skipIf(!hasServer)("server contract (real Gemini provider -> fake Gemin
       ["age as string", { ...base, age: "5" }],
       ["theme too short", { ...base, theme: "a" }],
       ["theme only spaces", { ...base, theme: "     " }],
-      ["theme too long", { ...base, theme: "x".repeat(61) }],
+      ["v1 theme too long", { ...base, theme: "x".repeat(61) }],
+      ["v2 no themes", { age: 5, themes: [], length: "short" }],
+      ["v2 six themes", { age: 5, themes: ["a1", "b2", "c3", "d4", "e5", "f6"], length: "short" }],
+      ["v2 theme item too long", { age: 5, themes: ["dinosaurs", "x".repeat(41)], length: "short" }],
+      ["v2 four lessons", { ...base, lessons: ["kindness", "bravery", "sharing", "honesty"] }],
+      ["v2 bad lesson in list", { ...base, lessons: ["kindness", "revenge"] }],
       ["bad length", { ...base, length: "epic" }],
       ["bad language", { ...base, language: "de" }],
       ["bad lesson", { ...base, lesson: "revenge" }],
@@ -197,7 +202,7 @@ describe.skipIf(!hasServer)("server contract (real Gemini provider -> fake Gemin
     });
     it("F6 theme whitespace is trimmed and echoed back trimmed", async () => {
       const res = await post({ ...base, theme: "  dinosaurs  " }).expect(200);
-      expect(res.body.theme).toBe("dinosaurs");
+      expect(res.body.themes).toEqual(["dinosaurs"]);
     });
     it.each([AGE_MIN, AGE_MAX])("F1 accepts boundary age %i", async (age) => {
       await post({ ...base, age }).expect(200);

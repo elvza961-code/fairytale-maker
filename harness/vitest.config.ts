@@ -32,6 +32,8 @@ export default defineConfig({
     alias: {
       // App modules are tested without React Native installed.
       "@react-native-async-storage/async-storage": fileURLToPath(new URL("./src/mocks/async-storage.ts", import.meta.url)),
+      "expo-audio": fileURLToPath(new URL("./src/mocks/expo-audio.ts", import.meta.url)),
+      "react-native": fileURLToPath(new URL("./src/mocks/react-native.ts", import.meta.url)),
     },
   },
   test: {

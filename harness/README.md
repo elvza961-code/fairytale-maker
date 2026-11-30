@@ -27,6 +27,9 @@ React Native storage is mocked.
 | `tests/redteam.test.ts` | The 30 red-team themes, 5 injection themes and 10 benign themes. Uses a deliberately naive fake model that writes the theme into the story, so a failure means the server relied only on Gemini to stay safe | S2 S3 |
 | `tests/security.scan.test.ts` | No Google API key, Gemini SDK or `EXPO_PUBLIC_*` key variable anywhere in the app or a built web bundle; the child's name is never JSON-encoded into an `/api/story` request | S4 X2 |
 | `tests/app.readAloud.test.ts` | `ReadAloud` and `startSleepTimer` from `app/src/readAloud.ts` driven by a fake speech engine in virtual time: title read first, whole story in order with the name substituted and no markup, pause/resume/stop, dispose on leaving, voice language, rate, 5/10/15-minute fade-out | T2 T3 T6 T7 X6 X7 |
+| `tests/server.tts.test.ts` | `/api/tts`: URL + audio/mpeg, cache hit (no second provider call), 4001 chars -> 400, 503 fallback, 404, per-IP 429, no key in responses, no story text in server logs | T-cloud S4 S5 PRIV |
+| `tests/server.prompt.test.ts` | Elvis's 6-line prompt header byte for byte, multi-theme/lesson lines, delimiter can't be closed | G-prompt S3 |
+| `tests/app.cloudVoice.test.ts` | Child's name never in cloud-voice text (`buildReadingUnits` in `app/src/readingUnits.ts`), name spoken by device voice, "This device"/offline never uses cloud | PRIV |
 | `tests/app.logic.test.ts` | Form rules, name rules, `{{CHILD}}` substitution, library and settings surviving a restart (AsyncStorage is replaced by an in-memory mock), API client error mapping, and that `App.tsx` never puts the name in the story request | F1 F5 F6 F7 G5 U10 X1 X2 X3 X4 X5 |
 
 ## Story checks (`src/eval`)
