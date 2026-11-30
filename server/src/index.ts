@@ -1,0 +1,26 @@
+import { createApp } from "./app.js";
+import { createModelFromEnv, createTtsFromEnv } from "./providers/index.js";
+
+function num(v?: string) {
+  return v === undefined || v === "" ? undefined : Number(v);
+}
+
+const { model, provider, mock } = createModelFromEnv(process.env);
+const tts = createTtsFromEnv(process.env);
+
+const app = createApp({
+  model,
+  mock,
+  tts,
+  webDir: process.env.WEB_DIR,
+  ttsLimits: { perHour: num(process.env.TTS_LIMIT_PER_HOUR), perDay: num(process.env.TTS_LIMIT_PER_DAY) },
+  corsOrigin: process.env.CORS_ORIGIN,
+  limits: {
+    perHour: num(process.env.RATE_LIMIT_PER_HOUR),
+    perDay: num(process.env.RATE_LIMIT_PER_DAY),
+    globalPerDay: num(process.env.DAILY_STORY_CAP),
+  },
+  trustProxy: process.env.TRUST_PROXY ? (isNaN(Number(process.env.TRUST_PROXY)) ? process.env.TRUST_PROXY : Number(process.env.TRUST_PROXY)) : undefined,
+});
+const port = Number(process.env.PORT || 8787);
+app.listen(port, () => console.log(`Fairytale Maker API on http://localhost:${port} (stories: ${provider}, voice: ${tts?.name ?? "device"})`));

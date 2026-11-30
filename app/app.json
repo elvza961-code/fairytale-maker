@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Fairytale Maker",
+    "slug": "fairytale-maker",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fairytalemaker.app",
+      "buildNumber": "2",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.fairytalemaker.app",
+      "versionCode": 2
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Fairytale Maker",
+      "shortName": "Fairytale Maker",
+      "themeColor": "#5B4FD6",
+      "backgroundColor": "#F2F2F7",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-localization",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true
+        }
+      ]
+    ],
+    "scheme": "fairytalemaker"
+  }
+}

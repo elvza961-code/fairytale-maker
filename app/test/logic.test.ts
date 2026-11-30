@@ -1,0 +1,113 @@
+import { describe, expect, it, vi } from "vitest";
+import { cleanForSpeech, ReadAloud, splitSentences, startSleepTimer, type SpeechEngine } from "../src/readAloud";
+import { personalise, sceneForTheme, validateForm, type StoryForm } from "../src/story";
+
+function fakeEngine() {
+  const spoken: string[] = [];
+  let pending: (() => void) | null = null;
+  const engine: SpeechEngine = {
+    speak: (t, o) => {
+      spoken.push(t);
+      pending = o.onDone;
+    },
+    stop: () => {
+      pending = null;
+    },
+  };
+  return { engine, spoken, finish: () => { const f = pending; pending = null; f?.(); } };
+}
+
+describe("ReadAloud", () => {
+  const sentences = ["The Title", "One.", "Two.", "Three."];
+
+  it("reads title first then every sentence, then finishes", () => {
+    const f = fakeEngine();
+    const r = new ReadAloud(f.engine, sentences, { language: "en-GB", rate: 1 });
+    r.play();
+    f.finish(); f.finish(); f.finish(); f.finish();
+    expect(f.spoken).toEqual(sentences);
+    expect(r.snapshot.status).toBe("finished");
+  });
+
+  it("pause keeps the position and resume continues; stop returns to the title", () => {
+    const f = fakeEngine();
+    const r = new ReadAloud(f.engine, sentences, { language: "en-GB", rate: 1 });
+    r.play();
+    f.finish();
+    r.pause();
+    f.finish(); // stale callback is ignored
+    expect(r.snapshot).toMatchObject({ status: "paused", index: 1 });
+    r.resume();
+    expect(f.spoken.at(-1)).toBe("One.");
+    r.stop();
+    expect(r.snapshot).toMatchObject({ status: "idle", index: 0 });
+    r.play();
+    expect(f.spoken.at(-1)).toBe("The Title");
+  });
+
+  it("strips markup and placeholders before speaking", () => {
+    expect(cleanForSpeech("**Hello** # {{CHILD}} there")).toBe("Hello there");
+  });
+
+  it("splits sentences keeping quotes", () => {
+    expect(splitSentences('“Hi!” said Bo. Then he slept… The end')).toEqual(["“Hi!”", "said Bo.", "Then he slept…", "The end"]);
+  });
+
+  it("sleep timer fades then stops", () => {
+    vi.useFakeTimers();
+    const player = { setVolume: vi.fn(), stop: vi.fn() };
+    startSleepTimer(player, 1, undefined, 10_000);
+    vi.advanceTimersByTime(55_000);
+    expect(player.setVolume).toHaveBeenCalled();
+    expect(player.stop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5_000);
+    expect(player.stop).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+});
+
+describe("form and story helpers", () => {
+  const ok: StoryForm = { childName: "", age: 5, themes: ["Dinosaurs"], length: "short", tts: false, lessons: [] };
+  it("validates", () => {
+    expect(validateForm(ok)).toEqual([]);
+    expect(validateForm({ ...ok, age: null, themes: [], length: null })).toEqual(["age", "theme", "length"]);
+    expect(validateForm({ ...ok, themes: ["Magic", "🦖🦖🦖"] })).toEqual(["themeLetters"]);
+    expect(validateForm({ ...ok, themes: ["a", "b", "c", "d", "e", "f"].map((x) => x + x) })).toEqual(["theme"]);
+    expect(validateForm({ ...ok, themes: ["Magic", "Spaceships and space"], lessons: ["kindness", "bravery"] })).toEqual([]);
+    expect(validateForm({ ...ok, childName: "<b>" })).toEqual(["name"]);
+    expect(validateForm({ ...ok, childName: "Åsa-Li" })).toEqual([]);
+  });
+  it("substitutes the child's name on device", () => {
+    expect(personalise("{{CHILD}} and {{CHILD}}", "Elsa", "en")).toBe("Elsa and Elsa");
+    expect(personalise("{{CHILD}}", "", "sv")).toBe("det lilla barnet");
+  });
+  it("picks scenes", () => {
+    expect(sceneForTheme("Kings and queens")).toBe("castle");
+    expect(sceneForTheme("Rymden")).toBe("space");
+    expect(sceneForTheme("Under the sea")).toBe("sea");
+    expect(sceneForTheme("Dinosaurs")).toBe("forest");
+    expect(sceneForTheme("Cupcakes")).toBe("meadow");
+    expect(sceneForTheme(["Magic", "Spaceships and space"])).toBe("space");
+  });
+});
+
+describe("engines with real pause", () => {
+  it("uses engine pause/resume instead of re-reading", () => {
+    const calls: string[] = [];
+    let done: (() => void) | null = null;
+    const engine: SpeechEngine = {
+      speak: (t, o) => { calls.push("speak:" + t); done = o.onDone; },
+      stop: () => { calls.push("stop"); },
+      pause: () => { calls.push("pause"); return true; },
+      resume: () => { calls.push("resume"); return true; },
+      prefetch: (t) => { calls.push("prefetch:" + t); },
+    };
+    const r = new ReadAloud(engine, ["Title", "Para one."], { language: "sv-SE", rate: 0.8 });
+    r.play();
+    r.pause();
+    r.resume();
+    expect(calls).toEqual(["prefetch:Para one.", "speak:Title", "pause", "resume"]);
+    done!();
+    expect(calls.at(-1)).toBe("speak:Para one.");
+  });
+});

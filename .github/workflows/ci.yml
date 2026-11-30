@@ -1,0 +1,91 @@
+name: CI and Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Server tests
+        working-directory: server
+        run: npm ci && npm run typecheck && npm test
+      - name: App tests
+        working-directory: app
+        run: npm ci && npm run typecheck && npm test
+      - name: Harness
+        if: hashFiles('harness/package.json') != ''
+        # Informational until the harness is updated for each new contract.
+        continue-on-error: true
+        working-directory: harness
+        run: npm ci && npm test
+
+  apk:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # Optional repo variable (Settings > Secrets and variables > Actions > Variables).
+      # Empty = the app starts with sample stories until a server address is set in Settings.
+      EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install
+        working-directory: app
+        run: npm ci
+      - name: Generate Android project
+        working-directory: app
+        run: npx expo prebuild -p android --no-install --clean
+      - name: Build release APK
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g"
+      - name: Name the APK
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./app/app.json').expo.version")
+          FILE="fairytale-maker-v${VERSION}-build${{ github.run_number }}.apk"
+          cp app/android/app/build/outputs/apk/release/app-release.apk "$FILE"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fairytale-maker-apk
+          path: ${{ steps.apk.outputs.file }}
+      - name: Publish as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.file }}" \
+            --title "Fairytale Maker ${{ steps.apk.outputs.tag }}" \
+            --notes "Android APK. Download on the phone, open it and allow installing from this source."
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the website + API image
+        run: docker build -t fairytale-maker .
+      - name: Smoke test
+        run: |
+          docker run -d -p 8787:8787 -e FM_MOCK=1 --name fm fairytale-maker
+          sleep 5
+          curl -fsS localhost:8787/api/health
+          curl -fsS localhost:8787/ | grep -q "<div id=\"root\">"

@@ -1,0 +1,75 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { Language, SavedStory, Scene, StoryForm } from "./story";
+
+export interface Settings {
+  language: Language;
+  gatePassed: boolean;
+  aiConsent: boolean;
+  bedtime: boolean;
+  rate: number;
+  textScale: number;
+  lastForm: StoryForm;
+  /** Story server address set by a grown-up; empty means the build default. */
+  serverUrl: string;
+  /** Background scene, or "auto" to match the story's themes. */
+  background: "auto" | Scene;
+}
+
+/** Reading speeds offered in Settings. */
+export const SPEEDS = { slow: 0.8, medium: 1, fast: 1.2 } as const;
+export type Speed = keyof typeof SPEEDS;
+export function speedFromRate(rate: number): Speed {
+  return rate < 0.9 ? "slow" : rate > 1.1 ? "fast" : "medium";
+}
+
+const SETTINGS = "fm.settings.v1";
+const LIBRARY = "fm.library.v1";
+
+export const DEFAULT_FORM: StoryForm = { childName: "", age: null, themes: [], length: null, tts: false, lessons: [] };
+
+export function defaultSettings(language: Language): Settings {
+  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto" };
+}
+
+export async function loadSettings(fallbackLanguage: Language): Promise<Settings> {
+  const d = defaultSettings(fallbackLanguage);
+  try {
+    const raw = await AsyncStorage.getItem(SETTINGS);
+    if (!raw) return d;
+    const s = JSON.parse(raw) as Partial<Settings>;
+    // v1 saved a single theme/lesson; carry them over as one-item selections.
+    const old = (s.lastForm ?? {}) as Partial<StoryForm> & { theme?: string; lesson?: StoryForm["lessons"][number] | null };
+    const lastForm: StoryForm = {
+      ...DEFAULT_FORM,
+      ...old,
+      themes: Array.isArray(old.themes) ? old.themes : old.theme ? [old.theme] : [],
+      lessons: Array.isArray(old.lessons) ? old.lessons : old.lesson ? [old.lesson] : [],
+    };
+    delete (lastForm as { theme?: string }).theme;
+    delete (lastForm as { lesson?: unknown }).lesson;
+    return { ...d, ...s, lastForm };
+  } catch {
+    return d;
+  }
+}
+
+export async function saveSettings(s: Settings) {
+  await AsyncStorage.setItem(SETTINGS, JSON.stringify(s));
+}
+
+export async function loadLibrary(): Promise<SavedStory[]> {
+  try {
+    const raw = await AsyncStorage.getItem(LIBRARY);
+    return raw ? (JSON.parse(raw) as SavedStory[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveLibrary(stories: SavedStory[]) {
+  await AsyncStorage.setItem(LIBRARY, JSON.stringify(stories));
+}
+
+export function newId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
