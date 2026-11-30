@@ -16,6 +16,8 @@ export function Settings({
   rate,
   serverUrl,
   background,
+  voice,
+  onVoice,
   onBackground,
   storyCount,
   onLanguage,
@@ -37,6 +39,8 @@ export function Settings({
   rate: number;
   serverUrl: string;
   background: "auto" | Scene;
+  voice: "cloud" | "device";
+  onVoice: (v: "cloud" | "device") => void;
   onBackground: (b: "auto" | Scene) => void;
   storyCount: number;
   onLanguage: (l: Language) => void;
@@ -72,6 +76,18 @@ export function Settings({
             value={speedFromRate(rate)}
             onChange={(v) => onRate(SPEEDS[v])}
             options={(["slow", "medium", "fast"] as const).map((v) => ({ value: v, label: s.speeds[v] }))}
+          />
+        </View>
+        <View>
+          <Label p={p} hint={s.voiceHint}>
+            {s.voice}
+          </Label>
+          <Segmented<"cloud" | "device">
+            p={p}
+            label={s.voice}
+            value={voice}
+            onChange={onVoice}
+            options={(["cloud", "device"] as const).map((v) => ({ value: v, label: s.voices[v] }))}
           />
         </View>
         <View>

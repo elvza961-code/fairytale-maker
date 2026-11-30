@@ -1,17 +1,19 @@
 import * as Speech from "expo-speech";
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
+import { Image, Modal, Pressable, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
 import { reportStory } from "../api";
 import { Body, Button, Chip, FONT, IconButton, Panel } from "../components/ui";
 import { VOICE_LANG, type Strings } from "../i18n";
 import { createCloudEngine } from "../cloudVoice";
-import { cloudUnits, fullyOffline, offlineMap } from "../offlineMatch";
+import { fullyOffline, offlineMap } from "../offlineMatch";
 import { shareStoryPdf } from "../sharePdf";
 import { ParentalGate } from "./Gate";
 import { FavouriteButton } from "./FavouriteButton";
 import type { OfflineState } from "./Library";
 import { ReadAloud, splitSentences, startSleepTimer, type PlayerState, type SpeechEngine } from "../readAloud";
-import { personalise, storyThemes, type SavedStory } from "../story";
+import { buildReadingUnits, cloudTexts } from "../readingUnits";
+import { personalise, type SavedStory } from "../story";
 import type { Palette } from "../theme";
 
 const expoEngine: SpeechEngine = {
@@ -25,14 +27,17 @@ export function StoryScreen({
   p,
   s,
   story,
-  childName,
+  childNames,
   bedtime,
   rate,
   cloudVoice,
+  preferCloud,
   textScale,
   onTextScale,
   onBedtime,
   onNew,
+  onContinue,
+  painting,
   onReadingChange,
   scrollRef,
   onFavourite,
@@ -44,14 +49,21 @@ export function StoryScreen({
   p: Palette;
   s: Strings;
   story: SavedStory;
-  childName: string;
+  childNames: string[];
   bedtime: boolean;
   rate: number;
+  /** The server voice is reachable and the parent chose it. */
   cloudVoice: boolean;
+  /** The parent chose the soothing voice (Settings), whether or not the server is reachable now. */
+  preferCloud: boolean;
   textScale: number;
   onTextScale: (n: number) => void;
   onBedtime: (b: boolean) => void;
   onNew: () => void;
+  /** Ask for the next part of this story. */
+  onContinue: () => void;
+  /** The story picture is still being painted. */
+  painting: boolean;
   onReadingChange: (reading: boolean) => void;
   scrollRef: React.RefObject<ScrollViewInstance | null>;
   onFavourite: () => void;
@@ -62,25 +74,26 @@ export function StoryScreen({
   offlineState?: OfflineState;
   onSaveOffline: () => void;
 }) {
-  const title = personalise(story.title, childName, story.language);
-  const paragraphs = useMemo(() => story.paragraphs.map((x) => personalise(x, childName, story.language)), [story, childName]);
-  // Saved offline audio lets the soothing voice play with no server at all.
-  const units = useMemo(() => cloudUnits(title, paragraphs), [title, paragraphs]);
-  const offline = useMemo(() => offlineMap(story.offlineAudio, units), [story.offlineAudio, units]);
-  const cloud = cloudVoice || fullyOffline(story.offlineAudio, units);
+  const title = personalise(story.title, childNames, story.language);
+  const paragraphs = useMemo(() => story.paragraphs.map((x) => personalise(x, childNames, story.language)), [story, childNames]);
 
-  // Reading units: title first. The cloud voice reads whole paragraphs (fewer, smoother
-  // requests); the device voice reads sentence by sentence. offsets[i] = first unit of paragraph i.
+  // Reading units come from one function (buildReadingUnits). The cloud voice reads whole
+  // paragraphs split at the names, and each name is a short device-voice unit, so a name
+  // never reaches the server. The device voice reads sentence by sentence.
+  // offsets[i] = first unit of paragraph i.
+  // Offline voice: saved files hold only the name-free cloud texts, so they keep working
+  // when the name changes. They are used only when the parent chose the soothing voice.
+  const cloudUnits = useMemo(() => buildReadingUnits(story, childNames, true), [story, childNames]);
+  const offline = useMemo(() => offlineMap(story.offlineAudio, cloudTexts(cloudUnits)), [story.offlineAudio, cloudUnits]);
+  const cloud = cloudVoice || (preferCloud && fullyOffline(story.offlineAudio, cloudTexts(cloudUnits)));
+  const units = useMemo(() => (cloud ? cloudUnits : buildReadingUnits(story, childNames, false)), [cloud, cloudUnits, story, childNames]);
   const { sentences, offsets } = useMemo(() => {
-    const out: string[] = [title];
     const offs: number[] = [];
-    for (const para of paragraphs) {
-      offs.push(out.length);
-      if (cloud) out.push(para);
-      else out.push(...splitSentences(para));
-    }
-    return { sentences: out, offsets: offs };
-  }, [title, paragraphs, cloud]);
+    units.forEach((u, i) => {
+      if (u.para >= 0 && offs[u.para] === undefined) offs[u.para] = i;
+    });
+    return { sentences: units.map((u) => u.text), offsets: offs };
+  }, [units]);
 
   // Bedtime mode reads 15% slower.
   const effectiveRate = rate * (bedtime ? 0.85 : 1);
@@ -91,7 +104,8 @@ export function StoryScreen({
 
   useEffect(() => {
     if (!story.tts) return;
-    const engine = cloud ? createCloudEngine(story.language, title, expoEngine, offline) : expoEngine;
+    const cloudEngine = cloud ? createCloudEngine(story.language, title, expoEngine, offline) : null;
+    const engine = cloudEngine ? routeByVoice(units, cloudEngine, expoEngine) : expoEngine;
     const r = new ReadAloud(engine, sentences, { language: VOICE_LANG[story.language], rate: effectiveRate, onChange: setPlayer });
     ctl.current = r;
     setPlayer(r.snapshot);
@@ -102,7 +116,7 @@ export function StoryScreen({
       ctl.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [story.id, story.tts, sentences, cloud, offline]);
+  }, [story.id, story.tts, sentences, cloud, units, offline]);
 
   useEffect(() => ctl.current?.setRate(effectiveRate), [effectiveRate]);
   useEffect(() => onReadingChange(player.status === "playing"), [player.status, onReadingChange]);
@@ -122,6 +136,7 @@ export function StoryScreen({
   const paraY = useRef<number[]>([]);
   const panelY = useRef(0);
   const current = player.status === "playing" || player.status === "paused" ? player.index : -1;
+  const currentPara = current >= 0 ? units[current]?.para ?? -2 : -2;
   useEffect(() => {
     if (current < 0) return;
     let para = -1;
@@ -147,6 +162,8 @@ export function StoryScreen({
   };
 
   const [reporting, setReporting] = useState(false);
+  const [picFailed, setPicFailed] = useState(false);
+  useEffect(() => setPicFailed(false), [story.imageUrl]);
   const [reported, setReported] = useState(false);
 
   const fontSize = Math.round(19 * textScale);
@@ -194,9 +211,26 @@ export function StoryScreen({
 
       <View onLayout={(e: LayoutChangeEvent) => (panelY.current = e.nativeEvent.layout.y)}>
         <Panel p={p} style={{ paddingHorizontal: 24, paddingVertical: 28 }}>
+          {story.imageUrl && !picFailed ? (
+            <Image
+              source={{ uri: story.imageUrl }}
+              accessibilityLabel={title}
+              onError={() => setPicFailed(true)}
+              resizeMode="cover"
+              style={{ width: "100%", aspectRatio: 16 / 10, borderRadius: 14, marginBottom: 20, backgroundColor: p.chip }}
+            />
+          ) : painting ? (
+            <View
+              accessibilityLabel={s.pictureLoading}
+              style={{ width: "100%", aspectRatio: 16 / 10, borderRadius: 14, marginBottom: 20, backgroundColor: p.chip, alignItems: "center", justifyContent: "center", gap: 8 }}
+            >
+              <Ionicons name="color-palette-outline" size={28} color={p.chipText} />
+              <Text style={{ fontFamily: FONT, color: p.chipText, fontSize: 14 }}>{s.pictureLoading}</Text>
+            </View>
+          ) : null}
           <Text
             accessibilityRole="header"
-            style={{ fontFamily: FONT, fontSize: Math.round(30 * textScale), lineHeight: Math.round(36 * textScale), fontWeight: "800", color: p.text, backgroundColor: current === 0 ? p.highlight : "transparent", borderRadius: 6 }}
+            style={{ fontFamily: FONT, fontSize: Math.round(30 * textScale), lineHeight: Math.round(36 * textScale), fontWeight: "800", color: p.text, backgroundColor: currentPara === -1 ? p.highlight : "transparent", borderRadius: 6 }}
           >
             {title}
           </Text>
@@ -216,7 +250,7 @@ export function StoryScreen({
                 style={{ fontFamily: FONT, fontSize, lineHeight: Math.round(fontSize * 1.55), color: p.text, marginBottom: Math.round(fontSize * 0.9) }}
               >
                 {parts.map((sent, si) => (
-                  <Text key={si} style={start + si === current ? { backgroundColor: p.highlight, borderRadius: 4 } : undefined}>
+                  <Text key={si} style={(cloud ? currentPara === pi : start + si === current) ? { backgroundColor: p.highlight, borderRadius: 4 } : undefined}>
                     {sent}
                     {si < parts.length - 1 ? " " : ""}
                   </Text>
@@ -226,6 +260,8 @@ export function StoryScreen({
           })}
         </Panel>
       </View>
+
+      <Button p={p} kind="secondary" icon="arrow-forward-circle-outline" title={s.continueStory} onPress={onContinue} />
 
       <Button p={p} kind="secondary" icon="moon" title={s.routine} onPress={onRoutine} />
 
@@ -273,7 +309,32 @@ export function StoryScreen({
 export function StoryMeta({ p, s, story }: { p: Palette; s: Strings; story: SavedStory }) {
   return (
     <Body p={p} style={{ color: p.textMuted, fontSize: 14 }}>
-      {`${s.lengths[story.length]} · ${s.years(story.age)} · ${s.wordCount(story.wordCount)}`}
+      {`${story.chapter && story.chapter > 1 ? `${s.part(story.chapter)} · ` : ""}${s.lengths[story.length]} · ${s.years(story.age)} · ${s.wordCount(story.wordCount)}`}
     </Body>
   );
+}
+
+/**
+ * Sends each reading unit to the voice buildReadingUnits chose: names go to the
+ * device voice, everything else to the cloud voice.
+ */
+function routeByVoice(units: { text: string; voice: "cloud" | "device" }[], cloud: SpeechEngine, device: SpeechEngine): SpeechEngine {
+  const onDevice = new Set(units.filter((u) => u.voice === "device").map((u) => u.text));
+  let last: SpeechEngine = cloud;
+  return {
+    speak(text, o) {
+      last = onDevice.has(text) ? device : cloud;
+      last.speak(text, o);
+    },
+    async stop() {
+      await Promise.all([cloud.stop(), device.stop()]);
+    },
+    pause: () => last.pause?.() ?? false,
+    resume: () => last.resume?.() ?? false,
+    prefetch: (t: string) => (onDevice.has(t) ? undefined : cloud.prefetch?.(t)),
+    setVolume: (v: number) => {
+      cloud.setVolume?.(v);
+      device.setVolume?.(v);
+    },
+  };
 }

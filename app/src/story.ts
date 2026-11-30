@@ -6,6 +6,8 @@ export type Lesson = (typeof LESSONS)[number];
 
 export const LENGTH_PAGES: Record<StoryLength, string> = { short: "2-3", medium: "3-6", long: "6-10" };
 export const CHILD_PLACEHOLDER = "{{CHILD}}";
+export const CHILD2_PLACEHOLDER = "{{CHILD2}}";
+export const MAX_HEROES = 2;
 export const MIN_AGE = 1;
 export const MAX_AGE = 12;
 
@@ -13,7 +15,8 @@ export const MAX_THEMES = 5;
 export const MAX_LESSONS = 3;
 
 export interface StoryForm {
-  childName: string;
+  /** Up to two children (sibling mode). Kept on the device only. */
+  childNames: string[];
   age: number | null;
   /** Selected themes: suggestion chips and/or the parent's own words. */
   themes: string[];
@@ -35,22 +38,44 @@ export interface SavedStory {
   language: Language;
   tts: boolean;
   wordCount: number;
+  /** Names of the heroes for this story (device only). */
+  heroes?: string[];
   /** v1 stories stored a single theme. */
   theme?: string;
   /** Starred in the library; favourites are never trimmed away. */
   favourite?: boolean;
   /** Soothing-voice audio saved on the device for offline listening. */
   offlineAudio?: { texts: string[]; uris: string[] };
+  /** Short recap written by the model (name-free); used to continue the story. */
+  summary?: string;
+  /** Continue-the-story: all parts of one tale share a seriesId; chapter starts at 1. */
+  seriesId?: string;
+  chapter?: number;
+  /** Story picture on the server (name-free). Hidden if it can no longer be loaded. */
+  imageUrl?: string;
 }
 
 export function storyThemes(s: SavedStory): string[] {
   return s.themes?.length ? s.themes : s.theme ? [s.theme] : [];
 }
 
-/** Replace the placeholder with the child's name (or a friendly fallback). */
-export function personalise(text: string, childName: string, language: Language): string {
-  const name = childName.trim() || (language === "sv" ? "det lilla barnet" : "the little one");
-  return text.split(CHILD_PLACEHOLDER).join(name);
+/** Placeholder -> name map for this device. Missing names get a friendly fallback. */
+export function nameMap(childNames: string[], language: Language): Record<string, string> {
+  const [a, b] = childNames.map((n) => n.trim());
+  const one = language === "sv" ? "det lilla barnet" : "the little one";
+  const two = language === "sv" ? "syskonet" : "their sibling";
+  return { [CHILD_PLACEHOLDER]: a || one, [CHILD2_PLACEHOLDER]: b || two };
+}
+
+/** Replace the placeholders with the children's names (or friendly fallbacks). */
+export function personalise(text: string, childNames: string[] | string, language: Language): string {
+  const map = nameMap(Array.isArray(childNames) ? childNames : [childNames], language);
+  return text.replace(/\{\{CHILD2?\}\}/g, (m) => map[m]);
+}
+
+/** Names actually filled in (sibling mode can leave the second empty). */
+export function heroNames(childNames: string[]): string[] {
+  return childNames.map((n) => n.trim()).filter(Boolean).slice(0, MAX_HEROES);
 }
 
 export function normaliseTheme(theme: string): string {
@@ -76,7 +101,8 @@ export function validateForm(f: StoryForm): FormError[] {
     if (bad) errors.push(bad);
   }
   if (!f.length) errors.push("length");
-  if (f.childName && !/^[\p{L}' -]{1,20}$/u.test(f.childName.trim())) errors.push("name");
+  const names = f.childNames ?? [(f as { childName?: string }).childName ?? ""];
+  if (names.some((n) => n.trim() && !/^[\p{L}' -]{1,20}$/u.test(n.trim()))) errors.push("name");
   return errors;
 }
 

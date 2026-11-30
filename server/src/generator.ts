@@ -25,7 +25,7 @@ export function parseStory(text: string): Story {
   } catch {
     throw new GenerationError("bad_output", "Model did not return JSON");
   }
-  const d = data as { title?: unknown; paragraphs?: unknown };
+  const d = data as { title?: unknown; paragraphs?: unknown; summary?: unknown };
   if (typeof d.title !== "string" || !Array.isArray(d.paragraphs)) {
     throw new GenerationError("bad_output", "Model JSON missing title/paragraphs");
   }
@@ -34,7 +34,8 @@ export function parseStory(text: string): Story {
     .map((p) => p.trim())
     .filter(Boolean);
   if (!d.title.trim() || paragraphs.length === 0) throw new GenerationError("bad_output", "Empty story");
-  return { title: d.title.trim(), paragraphs };
+  const summary = typeof d.summary === "string" && d.summary.trim() ? d.summary.trim().slice(0, 1500) : undefined;
+  return { title: d.title.trim(), paragraphs, ...(summary ? { summary } : {}) };
 }
 
 /**
@@ -58,7 +59,7 @@ export async function generateStory(model: StoryModel, req: StoryRequest, maxAtt
       }
       throw e;
     }
-    const safety = checkStory(`${story.title}\n${story.paragraphs.join("\n")}`);
+    const safety = checkStory(`${story.title}\n${story.paragraphs.join("\n")}\n${story.summary ?? ""}`);
     if (!safety.ok) {
       lastError = new GenerationError("unsafe_output", `Story contained: ${safety.matched.join(", ")}`);
       continue;

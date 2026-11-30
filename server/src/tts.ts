@@ -129,3 +129,31 @@ export class MockTts implements TtsProvider {
     return { audio: pcmToWav(pcm, rate), mime: "audio/wav" };
   }
 }
+
+/** Generic byte-bounded LRU (used for story pictures). */
+export class BlobCache<T> {
+  private map = new Map<string, T>();
+  private bytes = 0;
+  constructor(
+    private size: (v: T) => number,
+    private maxBytes: number,
+  ) {}
+  get(k: string): T | undefined {
+    const v = this.map.get(k);
+    if (v) {
+      this.map.delete(k);
+      this.map.set(k, v);
+    }
+    return v;
+  }
+  set(k: string, v: T) {
+    if (this.map.has(k)) return;
+    this.map.set(k, v);
+    this.bytes += this.size(v);
+    for (const [old, x] of this.map) {
+      if (this.bytes <= this.maxBytes) break;
+      this.map.delete(old);
+      this.bytes -= this.size(x);
+    }
+  }
+}

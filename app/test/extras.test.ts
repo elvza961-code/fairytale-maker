@@ -78,3 +78,15 @@ describe("offline voice", () => {
     expect(fullyOffline(undefined, units)).toBe(false);
   });
 });
+
+describe("offline voice privacy", () => {
+  it("saves only name-free cloud texts, and they stay valid when the name changes", async () => {
+    const { buildReadingUnits, cloudTexts } = await import("../src/readingUnits");
+    const st = { title: "{{CHILD}} and the Moon", paragraphs: ["Once {{CHILD}} saw the moon. It smiled.", "Goodnight, {{CHILD}}!"], language: "en" as const };
+    const mia = cloudTexts(buildReadingUnits(st, ["Mia"], true));
+    expect(mia.join(" ")).not.toMatch(/Mia|\{\{CHILD/);
+    const leo = cloudTexts(buildReadingUnits(st, ["Leo"], true));
+    expect(leo).toEqual(mia);
+    expect(fullyOffline({ texts: mia, uris: mia.map((_, i) => `f${i}`) }, leo)).toBe(true);
+  });
+});

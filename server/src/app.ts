@@ -2,8 +2,9 @@ import cors from "cors";
 import express, { type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { GenerationError, generateStory, type StoryModel } from "./generator.js";
-import { checkTheme } from "./safety.js";
-import { AudioCache, type TtsProvider } from "./tts.js";
+import { checkStory, checkTheme } from "./safety.js";
+import { buildImagePrompt, type ImageProvider, type StoryImage } from "./images.js";
+import { AudioCache, BlobCache, type TtsProvider } from "./tts.js";
 import { crashSchema, scrubCrash, type CrashRecord } from "./crash.js";
 import { z } from "zod";
 import { LANGUAGES, storyRequestSchema, storyWordCount, type StoryResponse } from "./story.js";
@@ -21,6 +22,12 @@ export interface AppOptions {
   trustProxy?: boolean | number | string;
   /** Cloud voice. Without one, /api/tts answers 503 and the app uses the device voice. */
   tts?: TtsProvider;
+  /** Story illustrator. Without one, /api/image answers 503 and the app shows no picture. */
+  images?: ImageProvider;
+  /** In-memory picture cache size in MB. Default 30. */
+  imageCacheMb?: number;
+  /** Per-IP picture limits. 0 disables. Defaults: 20/hour, 60/day. */
+  imageLimits?: { perHour?: number; perDay?: number };
   /** Per-IP TTS request limits. 0 disables. Defaults: 300/hour, 1500/day. */
   ttsLimits?: { perHour?: number; perDay?: number };
   /** Where "Report this story" submissions go. Defaults to a console log. */
@@ -53,7 +60,7 @@ export function createApp(opts: AppOptions) {
   app.use(cors({ origin }));
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, mock: !!opts.mock, tts: !!opts.tts });
+    res.json({ ok: true, mock: !!opts.mock, tts: !!opts.tts, images: !!opts.images });
   });
 
   if (opts.trustProxy !== undefined) app.set("trust proxy", opts.trustProxy);
@@ -131,6 +138,58 @@ export function createApp(opts: AppOptions) {
     res.status(204).end();
   });
 
+  const imageCache = new BlobCache<StoryImage>((v) => v.image.length, (opts.imageCacheMb ?? 30) * 1024 * 1024);
+  const il = opts.imageLimits ?? {};
+  const imageLimiters = [limiter(3_600_000, il.perHour ?? 20), limiter(86_400_000, il.perDay ?? 60)];
+  const imageSchema = z.object({
+    title: z.string().trim().min(1).max(200),
+    summary: z.string().trim().max(1500).optional(),
+    themes: z.array(z.string().trim().min(1).max(40)).min(1).max(5),
+    language: z.enum(LANGUAGES).default("en"),
+  });
+
+  /** Paints one gentle picture for a story. Text in is name-free (placeholders only). */
+  app.post("/api/image", ...imageLimiters, async (req, res) => {
+    const parsed = imageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_input" });
+      return;
+    }
+    const input = parsed.data;
+    if (!checkStory(`${input.title} ${input.summary ?? ""}`).ok || !input.themes.every((t) => checkTheme(t).ok)) {
+      res.status(422).json({ error: "unsafe_theme" });
+      return;
+    }
+    if (!opts.images) {
+      res.status(503).json({ error: "images_unavailable" });
+      return;
+    }
+    const prompt = buildImagePrompt(input);
+    const key = AudioCache.key(opts.images.name, input.language, prompt);
+    if (!imageCache.get(key)) {
+      try {
+        imageCache.set(key, await opts.images.illustrate(prompt));
+      } catch (e) {
+        // Log no prompt text: provider messages can echo it.
+        console.error("[image] failed:", errorCode(e));
+        res.status(503).json({ error: "images_unavailable" });
+        return;
+      }
+    }
+    res.json({ url: `/api/image/${key}.${imageCache.get(key)!.mime === "image/jpeg" ? "jpg" : "png"}` });
+  });
+
+  app.get("/api/image/:file", (req, res) => {
+    const m = /^([a-f0-9]{40})\.(png|jpg)$/.exec(req.params.file);
+    const img = m && imageCache.get(m[1]);
+    if (!img) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    res.set({ "Content-Type": img.mime, "Cache-Control": "public, max-age=604800", "Content-Length": String(img.image.length) });
+    res.send(img.image);
+  });
+
   app.post("/api/report", limiter(3_600_000, 20), (req, res) => {
     const parsed = reportSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -152,7 +211,8 @@ export function createApp(opts: AppOptions) {
       return;
     }
     const input = parsed.data;
-    if (!input.themes.every((t) => checkTheme(t).ok) || !checkTheme(input.themes.join(" ")).ok) {
+    const previousUnsafe = input.previous && !checkStory(`${input.previous.title} ${input.previous.summary}`).ok;
+    if (previousUnsafe || !input.themes.every((t) => checkTheme(t).ok) || !checkTheme(input.themes.join(" ")).ok) {
       res.status(422).json({ error: "unsafe_theme", message: "Let's pick a gentler theme for a bedtime story." });
       return;
     }

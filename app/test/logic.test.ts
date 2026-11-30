@@ -46,7 +46,8 @@ describe("ReadAloud", () => {
   });
 
   it("strips markup and placeholders before speaking", () => {
-    expect(cleanForSpeech("**Hello** # {{CHILD}} there")).toBe("Hello there");
+    expect(cleanForSpeech("**Hello** # there")).toBe("Hello there");
+    expect(cleanForSpeech("Hi {{CHILD}}!")).toBe("Hi !");
   });
 
   it("splits sentences keeping quotes", () => {
@@ -67,19 +68,21 @@ describe("ReadAloud", () => {
 });
 
 describe("form and story helpers", () => {
-  const ok: StoryForm = { childName: "", age: 5, themes: ["Dinosaurs"], length: "short", tts: false, lessons: [] };
+  const ok: StoryForm = { childNames: [""], age: 5, themes: ["Dinosaurs"], length: "short", tts: false, lessons: [] };
   it("validates", () => {
     expect(validateForm(ok)).toEqual([]);
     expect(validateForm({ ...ok, age: null, themes: [], length: null })).toEqual(["age", "theme", "length"]);
     expect(validateForm({ ...ok, themes: ["Magic", "🦖🦖🦖"] })).toEqual(["themeLetters"]);
     expect(validateForm({ ...ok, themes: ["a", "b", "c", "d", "e", "f"].map((x) => x + x) })).toEqual(["theme"]);
     expect(validateForm({ ...ok, themes: ["Magic", "Spaceships and space"], lessons: ["kindness", "bravery"] })).toEqual([]);
-    expect(validateForm({ ...ok, childName: "<b>" })).toEqual(["name"]);
-    expect(validateForm({ ...ok, childName: "Åsa-Li" })).toEqual([]);
+    expect(validateForm({ ...ok, childNames: ["<b>"] })).toEqual(["name"]);
+    expect(validateForm({ ...ok, childNames: ["Åsa-Li", "Bo"] })).toEqual([]);
+    expect(validateForm({ ...ok, childNames: ["Åsa", "x".repeat(21)] })).toEqual(["name"]);
   });
   it("substitutes the child's name on device", () => {
     expect(personalise("{{CHILD}} and {{CHILD}}", "Elsa", "en")).toBe("Elsa and Elsa");
     expect(personalise("{{CHILD}}", "", "sv")).toBe("det lilla barnet");
+    expect(personalise("{{CHILD}} och {{CHILD2}}", ["Elsa", "Bo"], "sv")).toBe("Elsa och Bo");
   });
   it("picks scenes", () => {
     expect(sceneForTheme("Kings and queens")).toBe("castle");
@@ -109,5 +112,26 @@ describe("engines with real pause", () => {
     expect(calls).toEqual(["prefetch:Para one.", "speak:Title", "pause", "resume"]);
     done!();
     expect(calls.at(-1)).toBe("speak:Para one.");
+  });
+});
+
+import { buildReadingUnits } from "../src/readingUnits";
+describe("buildReadingUnits (names never reach the cloud voice)", () => {
+  const story = { title: "{{CHILD}} and {{CHILD2}}", paragraphs: ["Hello {{CHILD}}! Sleep well, {{CHILD2}}.", "The end."], language: "en" as const };
+  it("splits names out to the device voice, punctuation kept with the name", () => {
+    const u = buildReadingUnits(story, ["Elsa", "Bo"], true);
+    expect(u.filter((x) => x.voice === "cloud").map((x) => x.text).join(" ")).not.toMatch(/Elsa|Bo\b|\{\{/);
+    expect(u.map((x) => x.text)).toEqual(["Elsa", "and", "Bo", "Hello", "Elsa!", "Sleep well,", "Bo.", "The end."]);
+    expect(u.map((x) => x.para)).toEqual([-1, -1, -1, 0, 0, 0, 0, 1]);
+  });
+  it("generic heroes stay inline in the cloud text", () => {
+    const u = buildReadingUnits(story, ["", ""], true);
+    expect(u.every((x) => x.voice === "cloud")).toBe(true);
+    expect(u[0].text).toBe("the little one and their sibling");
+  });
+  it("device voice: personalised sentences only", () => {
+    const u = buildReadingUnits(story, ["Elsa"], false);
+    expect(u.every((x) => x.voice === "device")).toBe(true);
+    expect(u[1].text).toBe("Hello Elsa!");
   });
 });

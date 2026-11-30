@@ -81,6 +81,27 @@ describe.skipIf(!appModuleExists("src/readAloud"))("read-aloud controller (app/s
     expect(player.snapshot.index).toBe(at);
     const n = speech.spoken.length;
     player.resume();
+    expect(player.snapshot.status).toBe("playing");
+    expect(player.snapshot.index).toBe(at);
+    // An engine with a true pause continues mid-sentence (no new utterance);
+    // one without re-reads the current sentence from its start.
+    if (speech.spoken.length > n) expect(speech.spoken[n].text).toBe(speech.spoken[n - 1].text);
+    else expect(speech.calls).toContain("resume");
+  });
+
+  it("T2 an engine without pause (Android) re-reads the current sentence on Resume", () => {
+    const speech = new FakeSpeech();
+    (speech as any).pause = undefined;
+    (speech as any).resume = undefined;
+    const player = new ReadAloud(speech, buildSentences("Åsa"), { language: "en-US", rate: 1, onChange: () => {} });
+    player.play();
+    speech.tick(1_800);
+    const at = player.snapshot.index;
+    player.pause();
+    speech.tick(10_000);
+    const n = speech.spoken.length;
+    player.resume();
+    expect(player.snapshot.index).toBe(at);
     expect(speech.spoken[n].text).toBe(speech.spoken[n - 1].text);
   });
 

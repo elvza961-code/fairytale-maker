@@ -15,7 +15,7 @@ export function Library({
   p,
   s,
   stories,
-  childName,
+  childNames,
   onOpen,
   onDelete,
   onFavourite,
@@ -25,7 +25,7 @@ export function Library({
   p: Palette;
   s: Strings;
   stories: SavedStory[];
-  childName: string;
+  childNames: string[];
   onOpen: (st: SavedStory) => void;
   onDelete: (id: string) => void;
   onFavourite: (id: string) => void;
@@ -67,7 +67,7 @@ export function Library({
         </Panel>
       ) : (
         shown.map((st) => {
-          const title = personalise(st.title, childName, st.language);
+          const title = personalise(st.title, st.heroes ?? childNames, st.language);
           const off = offlineState?.(st);
           return (
             <Panel key={st.id} p={p} style={{ padding: 0 }}>

@@ -1,4 +1,5 @@
 import type { StoryModel } from "../generator.js";
+import { GeminiImages, MockImages, OpenAIImages, type ImageProvider } from "../images.js";
 import { GeminiTts, MockTts, OpenAITts, type TtsProvider } from "../tts.js";
 import { AnthropicStoryModel } from "./anthropic.js";
 import { GeminiStoryModel } from "./gemini.js";
@@ -38,5 +39,17 @@ export function createTtsFromEnv(env: Env): TtsProvider | undefined {
   if (want === "openai" && env.OPENAI_API_KEY) return new OpenAITts(env.OPENAI_API_KEY, env.TTS_VOICE || "sage", env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", env.OPENAI_BASE_URL);
   if (want === "google" && env.GEMINI_API_KEY)
     return new GeminiTts(env.GEMINI_API_KEY, env.TTS_VOICE || "Sulafat", env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts", env.GEMINI_BASE_URL);
+  return undefined;
+}
+
+/**
+ * Picks the illustrator. IMAGE_PROVIDER = openai | google | mock | none. If unset,
+ * uses OpenAI when OPENAI_API_KEY is present, else Gemini when GEMINI_API_KEY is, else none.
+ */
+export function createImagesFromEnv(env: Env): ImageProvider | undefined {
+  const want = (env.IMAGE_PROVIDER || (env.OPENAI_API_KEY ? "openai" : env.GEMINI_API_KEY ? "google" : "none")).toLowerCase();
+  if (want === "mock") return new MockImages();
+  if (want === "openai" && env.OPENAI_API_KEY) return new OpenAIImages(env.OPENAI_API_KEY, env.OPENAI_IMAGE_MODEL || "gpt-image-1-mini", env.OPENAI_BASE_URL);
+  if (want === "google" && env.GEMINI_API_KEY) return new GeminiImages(env.GEMINI_API_KEY, env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image", env.GEMINI_BASE_URL);
   return undefined;
 }

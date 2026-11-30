@@ -11,6 +11,8 @@ export interface Settings {
   lastForm: StoryForm;
   /** Story server address set by a grown-up; empty means the build default. */
   serverUrl: string;
+  /** Storyteller voice: the soothing online voice (names stay on the device) or this device's voice. */
+  voice: "cloud" | "device";
   /** Background scene, or "auto" to match the story's themes. */
   background: "auto" | Scene;
   /** New stories allowed per night (0 = no limit). */
@@ -33,10 +35,10 @@ export function speedFromRate(rate: number): Speed {
 const SETTINGS = "fm.settings.v1";
 const LIBRARY = "fm.library.v1";
 
-export const DEFAULT_FORM: StoryForm = { childName: "", age: null, themes: [], length: null, tts: false, lessons: [] };
+export const DEFAULT_FORM: StoryForm = { childNames: [""], age: null, themes: [], length: null, tts: false, lessons: [] };
 
 export function defaultSettings(language: Language): Settings {
-  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", nightlyLimit: 0, storyLog: [], routineAfterStory: false, crashReports: true };
+  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", voice: "cloud", nightlyLimit: 0, storyLog: [], routineAfterStory: false, crashReports: true };
 }
 
 export async function loadSettings(fallbackLanguage: Language): Promise<Settings> {
@@ -46,13 +48,15 @@ export async function loadSettings(fallbackLanguage: Language): Promise<Settings
     if (!raw) return d;
     const s = JSON.parse(raw) as Partial<Settings>;
     // v1 saved a single theme/lesson; carry them over as one-item selections.
-    const old = (s.lastForm ?? {}) as Partial<StoryForm> & { theme?: string; lesson?: StoryForm["lessons"][number] | null };
+    const old = (s.lastForm ?? {}) as Partial<StoryForm> & { theme?: string; lesson?: StoryForm["lessons"][number] | null; childName?: string };
     const lastForm: StoryForm = {
       ...DEFAULT_FORM,
       ...old,
       themes: Array.isArray(old.themes) ? old.themes : old.theme ? [old.theme] : [],
       lessons: Array.isArray(old.lessons) ? old.lessons : old.lesson ? [old.lesson] : [],
+      childNames: Array.isArray(old.childNames) && old.childNames.length ? old.childNames : [old.childName ?? ""],
     };
+    delete (lastForm as { childName?: string }).childName;
     delete (lastForm as { theme?: string }).theme;
     delete (lastForm as { lesson?: unknown }).lesson;
     return { ...d, ...s, lastForm };
