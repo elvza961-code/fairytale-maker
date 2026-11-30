@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { RADIUS, SPACE, TOUCH, TYPE, type Palette } from "../theme";
 
 export const FONT = Platform.select({
@@ -217,8 +217,28 @@ export function ToggleRow({ p, label, hint, value, onChange }: { p: Palette; lab
           {label}
         </Label>
       </View>
-      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: p.accent, false: p.field }} thumbColor="#FFFFFF" {...({ activeThumbColor: "#FFFFFF" } as object)} />
+      {/* Visual-only switch (no native input), so the row is the single focus stop and announcement. */}
+      <View
+        pointerEvents="none"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ width: 51, height: 31, borderRadius: 16, padding: 2, backgroundColor: value ? p.accent : `${p.textMuted}B3`, justifyContent: "center" }}
+      >
+        <View
+          style={{
+            width: 27,
+            height: 27,
+            borderRadius: 14,
+            backgroundColor: "#FFFFFF",
+            alignSelf: value ? "flex-end" : "flex-start",
+            shadowColor: "#000",
+            shadowOpacity: 0.2,
+            shadowRadius: 2,
+            shadowOffset: { width: 0, height: 1 },
+            elevation: 2,
+          }}
+        />
       </View>
     </Pressable>
   );
