@@ -14,6 +14,7 @@ const app = createApp({
   mock,
   tts,
   images,
+  imageCacheMb: num(process.env.IMAGE_CACHE_MB),
   imageLimits: { perHour: num(process.env.IMAGE_LIMIT_PER_HOUR), perDay: num(process.env.IMAGE_LIMIT_PER_DAY) },
   webDir: process.env.WEB_DIR,
   ttsLimits: { perHour: num(process.env.TTS_LIMIT_PER_HOUR), perDay: num(process.env.TTS_LIMIT_PER_DAY) },

@@ -23,6 +23,8 @@ export interface AppOptions {
   tts?: TtsProvider;
   /** Story illustrator. Without one, /api/image answers 503 and the app shows no picture. */
   images?: ImageProvider;
+  /** In-memory picture cache size in MB. Default 30. */
+  imageCacheMb?: number;
   /** Per-IP picture limits. 0 disables. Defaults: 20/hour, 60/day. */
   imageLimits?: { perHour?: number; perDay?: number };
   /** Per-IP TTS request limits. 0 disables. Defaults: 300/hour, 1500/day. */
@@ -121,7 +123,7 @@ export function createApp(opts: AppOptions) {
     res.send(audio.audio);
   });
 
-  const imageCache = new BlobCache<StoryImage>((v) => v.image.length, 100 * 1024 * 1024);
+  const imageCache = new BlobCache<StoryImage>((v) => v.image.length, (opts.imageCacheMb ?? 30) * 1024 * 1024);
   const il = opts.imageLimits ?? {};
   const imageLimiters = [limiter(3_600_000, il.perHour ?? 20), limiter(86_400_000, il.perDay ?? 60)];
   const imageSchema = z.object({
