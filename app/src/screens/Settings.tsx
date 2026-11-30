@@ -6,6 +6,7 @@ import type { Strings } from "../i18n";
 import { SPEEDS, speedFromRate, type Speed } from "../storage";
 import type { Language, Scene } from "../story";
 import type { Palette } from "../theme";
+import { LIMIT_OPTIONS, type NightlyLimit } from "../usageCap";
 import { ParentalGate } from "./Gate";
 
 export function Settings({
@@ -16,6 +17,8 @@ export function Settings({
   rate,
   serverUrl,
   background,
+  voice,
+  onVoice,
   onBackground,
   storyCount,
   onLanguage,
@@ -23,6 +26,12 @@ export function Settings({
   onRate,
   onServerUrl,
   onDeleteAll,
+  nightlyLimit,
+  onNightlyLimit,
+  routineAfterStory,
+  onRoutineAfterStory,
+  crashReports,
+  onCrashReports,
 }: {
   p: Palette;
   s: Strings;
@@ -31,6 +40,8 @@ export function Settings({
   rate: number;
   serverUrl: string;
   background: "auto" | Scene;
+  voice: "cloud" | "device";
+  onVoice: (v: "cloud" | "device") => void;
   onBackground: (b: "auto" | Scene) => void;
   storyCount: number;
   onLanguage: (l: Language) => void;
@@ -38,6 +49,12 @@ export function Settings({
   onRate: (r: number) => void;
   onServerUrl: (u: string) => void;
   onDeleteAll: () => void;
+  nightlyLimit: number;
+  onNightlyLimit: (n: number) => void;
+  routineAfterStory: boolean;
+  onRoutineAfterStory: (b: boolean) => void;
+  crashReports: boolean;
+  onCrashReports: (b: boolean) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [gate, setGate] = useState<"closed" | "asking" | "open">("closed");
@@ -61,10 +78,23 @@ export function Settings({
           />
         </View>
         <View>
+          <Label p={p} hint={s.voiceHint}>
+            {s.voice}
+          </Label>
+          <Segmented<"cloud" | "device">
+            p={p}
+            label={s.voice}
+            value={voice}
+            onChange={onVoice}
+            options={(["cloud", "device"] as const).map((v) => ({ value: v, label: s.voices[v] }))}
+          />
+        </View>
+        <View>
           <Label p={p}>{s.background}</Label>
           <BackgroundPicker p={p} value={background} onChange={onBackground} labels={s.backgrounds} groupLabel={s.background} />
         </View>
         <ToggleRow p={p} label={s.bedtime} hint={s.bedtimeHint} value={bedtime} onChange={onBedtime} />
+        <ToggleRow p={p} label={s.routineAfterStory} hint={s.routineAfterStoryHint} value={routineAfterStory} onChange={onRoutineAfterStory} />
       </Panel>
 
       <Panel p={p} style={{ gap: 10 }}>
@@ -80,6 +110,19 @@ export function Settings({
         <Button p={p} kind="secondary" icon="lock-closed-outline" title={s.grownUps} onPress={() => setGate("asking")} />
       ) : (
         <Panel p={p} style={{ gap: 16 }}>
+          <View>
+            <Label p={p} hint={s.nightlyLimitHint}>
+              {s.nightlyLimit}
+            </Label>
+            <Segmented<string>
+              p={p}
+              label={s.nightlyLimit}
+              value={String((LIMIT_OPTIONS as readonly number[]).includes(nightlyLimit) ? nightlyLimit : 0)}
+              onChange={(v) => onNightlyLimit(Number(v) as NightlyLimit)}
+              options={LIMIT_OPTIONS.map((n) => ({ value: String(n), label: n === 0 ? s.noLimit : String(n) }))}
+            />
+          </View>
+          <ToggleRow p={p} label={s.crashReports} hint={s.crashReportsHint} value={crashReports} onChange={onCrashReports} />
           <View>
             <Label p={p} hint={s.serverUrlHint}>
               {s.serverUrl}

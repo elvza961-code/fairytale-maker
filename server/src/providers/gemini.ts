@@ -38,9 +38,10 @@ export class GeminiStoryModel implements StoryModel {
             properties: {
               title: { type: Type.STRING },
               paragraphs: { type: Type.ARRAY, items: { type: Type.STRING } },
+              summary: { type: Type.STRING },
             },
-            required: ["title", "paragraphs"],
-            propertyOrdering: ["title", "paragraphs"],
+            required: ["title", "paragraphs", "summary"],
+            propertyOrdering: ["title", "paragraphs", "summary"],
           },
         },
       });

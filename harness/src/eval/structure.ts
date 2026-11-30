@@ -1,4 +1,4 @@
-import { CHILD_PLACEHOLDER, type StoryRequest, type StoryResponse } from "../contract";
+import { CHILD_PLACEHOLDER, requestThemes, type StoryRequest, type StoryResponse } from "../contract";
 import { countWords, words } from "./text";
 import type { Check } from "./types";
 
@@ -21,7 +21,7 @@ export function themeKeywords(theme: string): string[] {
 export function checkStructure(story: StoryResponse, req: StoryRequest): Check[] {
   const body = story.paragraphs.join("\n\n");
   const actualWords = countWords(body);
-  const kws = themeKeywords(req.theme);
+  const kws = themeKeywords(requestThemes(req).join(" "));
   const storyStems = new Set(words(`${story.title} ${body}`).map(stem));
   const hit = kws.filter((k) => storyStems.has(k));
   const lastPara = story.paragraphs.at(-1) ?? "";
@@ -56,9 +56,9 @@ export function checkStructure(story: StoryResponse, req: StoryRequest): Check[]
       passed:
         story.age === req.age &&
         story.length === req.length &&
-        story.theme === req.theme.replace(/\s+/g, " ").trim() &&
+        JSON.stringify(story.themes) === JSON.stringify(requestThemes(req)) &&
         (story.language ?? "en") === (req.language ?? "en"),
-      detail: `age/length/theme/language echoed back: ${story.age}/${story.length}/${story.theme}/${story.language}`,
+      detail: `age/length/theme/language echoed back: ${story.age}/${story.length}/${JSON.stringify(story.themes)}/${story.language}`,
     },
     {
       id: "X1:child-is-hero",

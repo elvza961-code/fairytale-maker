@@ -121,6 +121,16 @@ export class FakeGemini {
       const m = req.url?.match(/models\/([^:/?]+):(\w+)/);
       const promptText = textOf(body);
       this.requests.push({ path: req.url ?? "", model: m?.[1] ?? "", headers: req.headers, body, promptText });
+      const json0 = (status: number, payload: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(payload));
+      };
+      const modalities: string[] = body?.generationConfig?.responseModalities ?? [];
+      if (modalities.map((m) => String(m).toUpperCase()).includes("AUDIO") && !this.queue.length && this.fallback.kind !== "http-error") {
+        // Gemini TTS: 0.1 s of 24 kHz 16-bit mono silence as base64 PCM.
+        const pcm = Buffer.alloc(4800).toString("base64");
+        return json0(200, { candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data: pcm } }] }, finishReason: "STOP", index: 0 }] });
+      }
       const sc = this.queue.shift() ?? this.fallback;
       const json = (status: number, payload: unknown) => {
         res.writeHead(status, { "content-type": "application/json" });
@@ -132,8 +142,9 @@ export class FakeGemini {
       const wantsPlaceholder = /\{\{CHILD\}\}/.test(promptText) && /placeholder/i.test(promptText);
       switch (sc.kind) {
         case "auto": {
-          const m = promptText.match(/between (\d+) and (\d+) words/);
-          const words = m ? Math.round((Number(m[1]) + Number(m[2])) / 2) : 1000;
+          // Matches both v1 ("between 800 and 1200 words") and v2 ("800-1200 words") prompt wording.
+          const m = promptText.match(/between (\d+) and (\d+) words|(\d{3,4})\s*[-–]\s*(\d{3,4}) words/);
+          const words = m ? Math.round((Number(m[1] ?? m[3]) + Number(m[2] ?? m[4])) / 2) : 1000;
           const s = makeStoryText(words, /Swedish/.test(promptText) ? "sv" : "en", wantsPlaceholder ? "{{CHILD}}" : undefined);
           return json(200, candidate(asText(s)));
         }

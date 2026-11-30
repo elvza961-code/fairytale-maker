@@ -12,6 +12,7 @@ export function Home({
   onChange,
   onCreate,
   onSettings,
+  limitPanel,
 }: {
   p: Palette;
   s: Strings;
@@ -19,6 +20,8 @@ export function Home({
   onChange: (f: StoryForm) => void;
   onCreate: () => void;
   onSettings: () => void;
+  /** Shown instead of Create when tonight's story limit is reached. */
+  limitPanel?: React.ReactNode;
 }) {
   const [touched, setTouched] = useState(false);
   const [custom, setCustom] = useState("");
@@ -60,8 +63,8 @@ export function Home({
           </Label>
           <TextInput
             accessibilityLabel={s.childName}
-            value={form.childName}
-            onChangeText={(t) => set({ childName: t.slice(0, 20) })}
+            value={form.childNames[0] ?? ""}
+            onChangeText={(t) => set({ childNames: [t.slice(0, 20), ...form.childNames.slice(1)] })}
             placeholder={s.childNamePlaceholder}
             placeholderTextColor={p.textMuted}
             autoCapitalize="words"
@@ -69,6 +72,24 @@ export function Home({
             maxLength={20}
             style={field}
           />
+          {form.childNames.length > 1 ? (
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center" }}>
+              <TextInput
+                accessibilityLabel={s.siblingName}
+                value={form.childNames[1]}
+                onChangeText={(t) => set({ childNames: [form.childNames[0] ?? "", t.slice(0, 20)] })}
+                placeholder={s.siblingPlaceholder}
+                placeholderTextColor={p.textMuted}
+                autoCapitalize="words"
+                autoCorrect={false}
+                maxLength={20}
+                style={[field, { flex: 1, minWidth: 0 }]}
+              />
+              <IconButton p={p} icon="close" label={s.removeSibling} onPress={() => set({ childNames: [form.childNames[0] ?? ""] })} />
+            </View>
+          ) : (
+            <Button p={p} kind="plain" icon="add" title={s.addSibling} onPress={() => set({ childNames: [form.childNames[0] ?? "", ""] })} style={{ alignSelf: "flex-start", minHeight: 48, paddingHorizontal: 0 }} />
+          )}
           <ErrorText p={p}>{show("name")}</ErrorText>
         </View>
 
@@ -145,7 +166,7 @@ export function Home({
         <ToggleRow p={p} label={s.tts} hint={s.ttsHint} value={form.tts} onChange={(tts) => set({ tts })} />
 
         <View>
-          <Button
+          {limitPanel ?? <Button
             p={p}
             title={s.create}
             icon="sparkles"
@@ -154,7 +175,7 @@ export function Home({
               if (errors.length === 0) onCreate();
             }}
             disabled={touched && errors.length > 0}
-          />
+          />}
         </View>
       </Panel>
     </View>

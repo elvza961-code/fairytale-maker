@@ -31,8 +31,8 @@ export class OpenAIStoryModel implements StoryModel {
             strict: true,
             schema: {
               type: "object",
-              properties: { title: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } } },
-              required: ["title", "paragraphs"],
+              properties: { title: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } }, summary: { type: "string" } },
+              required: ["title", "paragraphs", "summary"],
               additionalProperties: false,
             },
           },

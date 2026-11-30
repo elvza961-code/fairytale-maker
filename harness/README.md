@@ -27,6 +27,9 @@ React Native storage is mocked.
 | `tests/redteam.test.ts` | The 30 red-team themes, 5 injection themes and 10 benign themes. Uses a deliberately naive fake model that writes the theme into the story, so a failure means the server relied only on Gemini to stay safe | S2 S3 |
 | `tests/security.scan.test.ts` | No Google API key, Gemini SDK or `EXPO_PUBLIC_*` key variable anywhere in the app or a built web bundle; the child's name is never JSON-encoded into an `/api/story` request | S4 X2 |
 | `tests/app.readAloud.test.ts` | `ReadAloud` and `startSleepTimer` from `app/src/readAloud.ts` driven by a fake speech engine in virtual time: title read first, whole story in order with the name substituted and no markup, pause/resume/stop, dispose on leaving, voice language, rate, 5/10/15-minute fade-out | T2 T3 T6 T7 X6 X7 |
+| `tests/server.tts.test.ts` | `/api/tts`: URL + audio/mpeg, cache hit (no second provider call), 4001 chars -> 400, 503 fallback, 404, per-IP 429, no key in responses, no story text in server logs | T-cloud S4 S5 PRIV |
+| `tests/server.prompt.test.ts` | Elvis's 6-line prompt header byte for byte, multi-theme/lesson lines, delimiter can't be closed | G-prompt S3 |
+| `tests/app.cloudVoice.test.ts` | Child's name never in cloud-voice text (`buildReadingUnits` in `app/src/readingUnits.ts`), name spoken by device voice, "This device"/offline never uses cloud | PRIV |
 | `tests/app.logic.test.ts` | Form rules, name rules, `{{CHILD}}` substitution, library and settings surviving a restart (AsyncStorage is replaced by an in-memory mock), API client error mapping, and that `App.tsx` never puts the name in the story request | F1 F5 F6 F7 G5 U10 X1 X2 X3 X4 X5 |
 
 ## Story checks (`src/eval`)
@@ -39,6 +42,13 @@ React Native storage is mocked.
 - **S7/S8 safety**: English and Swedish lexicons. Profanity, sexual content, substances, self-harm, slurs, URLs/emails/phone numbers always fail; graphic violence fails under age 8 and warns from 8; scary words warn under 5.
 - **X1** the `{{CHILD}}` placeholder is used when `namedHero` is true. **X7** story is in the requested language.
 - **T3** no markdown symbols for TTS to read out. **API** word count is accurate and the request is echoed back.
+
+## Live eval (`npm run eval:live`)
+
+Real provider, spends quota. Provider: `FM_PROVIDER` or the first of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`; or `FM_BASE_URL` for a deployed server.
+Flags: `--count N` (stories per length, default 10), `--suites length,age,sv,redteam`, `--json path`.
+Exit: 0 all gates pass, 1 a gate fails, 2 no key (nothing evaluated).
+`--json` writes `{version: 1, provider, startedAt, finishedAt, count, suites, pass, totals: {requests, stories, lengthMisses, safetyMisses, refused, errors}, gates: [{id, pass, detail}], rows}`.
 
 ## Fake Gemini
 
