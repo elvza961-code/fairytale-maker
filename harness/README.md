@@ -30,6 +30,8 @@ React Native storage is mocked.
 | `tests/server.tts.test.ts` | `/api/tts`: URL + audio/mpeg, cache hit (no second provider call), 4001 chars -> 400, 503 fallback, 404, per-IP 429, no key in responses, no story text in server logs | T-cloud S4 S5 PRIV |
 | `tests/server.prompt.test.ts` | Elvis's 6-line prompt header byte for byte, multi-theme/lesson lines, delimiter can't be closed | G-prompt S3 |
 | `tests/app.cloudVoice.test.ts` | Child's name never in cloud-voice text (`buildReadingUnits` in `app/src/readingUnits.ts`), name spoken by device voice, "This device"/offline never uses cloud | PRIV |
+| `tests/server.crash.test.ts` | `/api/crash`: 204, 400 on bad shape, unknown fields dropped, server scrubbing, no IP, 30/hour limit, 90-day file pruning | CR S5 PRIV |
+| `tests/app.crash.test.ts` | Child's name (and siblings) scrubbed from crash message/stack, throttle 5/session, nothing sent when crash reports are off | CR PRIV |
 | `tests/app.logic.test.ts` | Form rules, name rules, `{{CHILD}}` substitution, library and settings surviving a restart (AsyncStorage is replaced by an in-memory mock), API client error mapping, and that `App.tsx` never puts the name in the story request | F1 F5 F6 F7 G5 U10 X1 X2 X3 X4 X5 |
 
 ## Story checks (`src/eval`)
