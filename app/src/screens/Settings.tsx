@@ -5,6 +5,7 @@ import type { Strings } from "../i18n";
 import { SPEEDS, speedFromRate, type Speed } from "../storage";
 import type { Language, Scene } from "../story";
 import type { Palette } from "../theme";
+import { LIMIT_OPTIONS, type NightlyLimit } from "../usageCap";
 import { ParentalGate } from "./Gate";
 
 export function Settings({
@@ -22,6 +23,10 @@ export function Settings({
   onRate,
   onServerUrl,
   onDeleteAll,
+  nightlyLimit,
+  onNightlyLimit,
+  routineAfterStory,
+  onRoutineAfterStory,
 }: {
   p: Palette;
   s: Strings;
@@ -37,6 +42,10 @@ export function Settings({
   onRate: (r: number) => void;
   onServerUrl: (u: string) => void;
   onDeleteAll: () => void;
+  nightlyLimit: number;
+  onNightlyLimit: (n: number) => void;
+  routineAfterStory: boolean;
+  onRoutineAfterStory: (b: boolean) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [gate, setGate] = useState<"closed" | "asking" | "open">("closed");
@@ -70,6 +79,7 @@ export function Settings({
           </View>
         </View>
         <ToggleRow p={p} label={s.bedtime} hint={s.bedtimeHint} value={bedtime} onChange={onBedtime} />
+        <ToggleRow p={p} label={s.routineAfterStory} hint={s.routineAfterStoryHint} value={routineAfterStory} onChange={onRoutineAfterStory} />
       </Panel>
 
       <Panel p={p} style={{ gap: 10 }}>
@@ -85,6 +95,18 @@ export function Settings({
         <Button p={p} kind="secondary" icon="lock-closed-outline" title={s.grownUps} onPress={() => setGate("asking")} />
       ) : (
         <Panel p={p} style={{ gap: 16 }}>
+          <View>
+            <Label p={p} hint={s.nightlyLimitHint}>
+              {s.nightlyLimit}
+            </Label>
+            <Segmented<string>
+              p={p}
+              label={s.nightlyLimit}
+              value={String((LIMIT_OPTIONS as readonly number[]).includes(nightlyLimit) ? nightlyLimit : 0)}
+              onChange={(v) => onNightlyLimit(Number(v) as NightlyLimit)}
+              options={LIMIT_OPTIONS.map((n) => ({ value: String(n), label: n === 0 ? s.noLimit : String(n) }))}
+            />
+          </View>
           <View>
             <Label p={p} hint={s.serverUrlHint}>
               {s.serverUrl}

@@ -10,8 +10,10 @@ import type { Language } from "./story";
  * If the server voice fails, it hands the rest of the story to `fallback`
  * (the device voice) so reading never stops.
  */
-export function createCloudEngine(language: Language, storyTitle: string, fallback: SpeechEngine): SpeechEngine {
+export function createCloudEngine(language: Language, storyTitle: string, fallback: SpeechEngine, local: Map<string, string> = new Map()): SpeechEngine {
   const urls = new Map<string, Promise<string>>();
+  // Audio saved on the device (offline voice) plays first and never needs the server.
+  for (const [text, uri] of local) urls.set(text, Promise.resolve(uri));
   let player: AudioPlayer | null = null;
   let sub: { remove(): void } | null = null;
   let usingFallback = false;
@@ -47,7 +49,7 @@ export function createCloudEngine(language: Language, storyTitle: string, fallba
     speak(text, o) {
       release();
       usingFallback = false;
-      if (cloudBroken) {
+      if (cloudBroken && !local.has(text)) {
         usingFallback = true;
         fallback.speak(text, o);
         return;
