@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { RADIUS, SPACE, TYPE, type Palette } from "../theme";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { RADIUS, SPACE, TOUCH, TYPE, type Palette } from "../theme";
 
 export const FONT = Platform.select({
   ios: "System",
@@ -190,15 +190,57 @@ export function Segmented<T extends string>({ p, options, value, onChange, label
 }
 
 export function ToggleRow({ p, label, hint, value, onChange }: { p: Palette; label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  // The whole row (label, hint and switch) is one 48-pt+ target, announced as a switch.
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1 }}>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value }}
+      aria-checked={value}
+      onPress={() => onChange(!value)}
+      // Web: switches toggle with Space as well as Enter (react-native-web only maps Enter).
+      {...(Platform.OS === "web"
+        ? {
+            onKeyDown: (e: { key?: string; nativeEvent?: { key?: string }; preventDefault?: () => void }) => {
+              if ((e.key ?? e.nativeEvent?.key) === " ") {
+                e.preventDefault?.();
+                onChange(!value);
+              }
+            },
+          }
+        : {})}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: TOUCH, opacity: pressed ? 0.85 : 1 })}
+    >
+      <View style={{ flex: 1 }} pointerEvents="none">
         <Label p={p} hint={hint}>
           {label}
         </Label>
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: p.accent, false: p.field }} thumbColor="#FFFFFF" {...({ activeThumbColor: "#FFFFFF" } as object)} />
-    </View>
+      {/* Visual-only switch (no native input), so the row is the single focus stop and announcement. */}
+      <View
+        pointerEvents="none"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ width: 51, height: 31, borderRadius: 16, padding: 2, backgroundColor: value ? p.accent : `${p.textMuted}B3`, justifyContent: "center" }}
+      >
+        <View
+          style={{
+            width: 27,
+            height: 27,
+            borderRadius: 14,
+            backgroundColor: "#FFFFFF",
+            alignSelf: value ? "flex-end" : "flex-start",
+            shadowColor: "#000",
+            shadowOpacity: 0.2,
+            shadowRadius: 2,
+            shadowOffset: { width: 0, height: 1 },
+            elevation: 2,
+          }}
+        />
+      </View>
+    </Pressable>
   );
 }
 
