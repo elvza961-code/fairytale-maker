@@ -98,7 +98,7 @@ function Main() {
   };
 
   // Crash reports read the latest settings; the child's name is scrubbed before sending.
-  setCrashContext(() => ({ enabled: settings?.crashReports ?? false, names: settings?.lastForm.childNames ?? [], route }));
+  setCrashContext(() => ({ enabled: !!settings?.aiConsent && (settings?.crashReports ?? false), names: settings?.lastForm.childNames ?? [], route }));
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: scheme === "dark" ? "#000" : "#F2F2F7" }} />;
 
@@ -218,7 +218,7 @@ function Main() {
   const onboarding = !settings.gatePassed ? (
     <ParentalGate p={p} s={s} onPass={() => update({ gatePassed: true })} />
   ) : !settings.aiConsent ? (
-    <AiConsent p={p} s={s} onAgree={() => update({ aiConsent: true })} />
+    <AiConsent p={p} s={s} onAgree={() => update({ aiConsent: true })} crashReports={settings.crashReports ?? true} onCrashReports={(crashReports) => update({ crashReports })} />
   ) : null;
 
   let content: React.ReactNode;
