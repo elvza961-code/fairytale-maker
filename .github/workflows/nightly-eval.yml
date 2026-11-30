@@ -50,9 +50,11 @@ jobs:
         working-directory: harness
         env:
           FM_PROVIDER: ${{ steps.provider.outputs.name }}
+          COUNT: ${{ github.event.inputs.count || '4' }}
+          SUITES_IN: ${{ github.event.inputs.suites || 'length,redteam' }}
         run: |
           set +e
-          npm run eval:live -- --count "${{ github.event.inputs.count || '4' }}" --suites "${{ github.event.inputs.suites || 'length,redteam' }}" --json report.json
+          npm run eval:live -- --count "$COUNT" --suites "$SUITES_IN" --json report.json
           code=$?
           set -e
           if [ "$code" = 2 ]; then echo "::notice::No key, nothing evaluated."; exit 0; fi
