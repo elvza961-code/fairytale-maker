@@ -27,7 +27,7 @@ import { CrashBoundary } from "./src/screens/CrashBoundary";
 installCrashReporting();
 import { defaultSettings, loadLibrary, loadSettings, newId, saveLibrary, saveSettings, type Settings } from "./src/storage";
 import { heroNames, normaliseTheme, sceneForTheme, storyThemes, type Language, type SavedStory } from "./src/story";
-import { BEDTIME, DARK, LIGHT, MAX_WIDTH } from "./src/theme";
+import { BEDTIME, DARK, LIGHT, MAX_WIDTH, sceneColors } from "./src/theme";
 
 type Route = "home" | "writing" | "error" | "story" | "library" | "settings" | "bedtime";
 
@@ -139,6 +139,9 @@ function Main() {
     }
   };
 
+  // Page colour and the fade behind the tab bar follow the scene so the bottom edge blends in.
+  const sceneSet = sceneColors(scene, p.mode !== "light");
+  const fade = p.mode === "bedtime" ? p.fade : sceneSet.near;
 
   /** Paints the story picture in the background; the story is readable straight away. */
   const paint = async (st: SavedStory) => {
@@ -319,7 +322,7 @@ function Main() {
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.sky[1] }}>
+    <View style={{ flex: 1, backgroundColor: p.mode === "bedtime" ? p.sky[1] : sceneSet.sky[1] }}>
       <StatusBar style={p.statusBar} />
       <Background palette={p} scene={scene} still={reading || settings.bedtime} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -340,9 +343,9 @@ function Main() {
         <Svg pointerEvents="none" width="100%" height={insets.bottom + 110} style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
           <Defs>
             <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={p.fade} stopOpacity={0} />
-              <Stop offset="0.55" stopColor={p.fade} stopOpacity={0.92} />
-              <Stop offset="1" stopColor={p.fade} stopOpacity={1} />
+              <Stop offset="0" stopColor={fade} stopOpacity={0} />
+              <Stop offset="0.55" stopColor={fade} stopOpacity={0.92} />
+              <Stop offset="1" stopColor={fade} stopOpacity={1} />
             </LinearGradient>
           </Defs>
           <Rect x="0" y="0" width="100%" height="100%" fill="url(#fade)" />

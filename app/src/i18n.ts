@@ -47,6 +47,7 @@ const en = {
   back: "Back",
   newStory: "New story",
   writtenWithAi: "Written with AI",
+  theEnd: "The End",
   report: "Report this story",
   reportTitle: "What's wrong with this story?",
   reportReasons: { scary: "Too scary", inappropriate: "Not suitable for children", wrong_language: "Wrong language", nonsense: "Doesn't make sense", other: "Something else" },
@@ -85,7 +86,7 @@ const en = {
   languages: { en: "English", sv: "Svenska" } as Record<Language, string>,
   privacy: "Privacy policy",
   privacyBody:
-    "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, themes, length, lessons and language to our server, which asks an AI model for the story. With the soothing online voice, the story text (never names) is sent to our voice provider to create the audio. We don't store your stories on the server or use them for advertising. If the app crashes, it can send a short technical crash report (never the story or your child's name), which we keep for at most 90 days. You can turn this off under For grown-ups.",
+    "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, themes, length, lessons and language to our server, which asks an AI model for the story. With the soothing online voice, the story text (never names) is sent to our voice provider to create the audio; choose “This device” in Settings to keep it on the phone. For a story picture or the next part of a story, we send the story's title, a short summary and the themes, again never names. We don't store your stories on the server or use them for advertising. If the app crashes, it can send a short technical crash report (never the story or your child's name), which we keep for at most 90 days. You can turn this off under For grown-ups.",
   gateTitle: "For grown-ups",
   gateBody: (a: string, b: string) => `To continue, what is ${a} times ${b}?`,
   gateWrong: "That's not quite right. Try again.",
@@ -191,6 +192,7 @@ const sv: Strings = {
   back: "Tillbaka",
   newStory: "Ny saga",
   writtenWithAi: "Skriven med AI",
+  theEnd: "Slut",
   report: "Rapportera sagan",
   reportTitle: "Vad är fel med sagan?",
   reportReasons: { scary: "För läskig", inappropriate: "Inte lämplig för barn", wrong_language: "Fel språk", nonsense: "Hänger inte ihop", other: "Något annat" },
@@ -229,7 +231,7 @@ const sv: Strings = {
   languages: { en: "English", sv: "Svenska" },
   privacy: "Integritetspolicy",
   privacyBody:
-    "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, teman, längd, lärdomar och språk till vår server, som ber en AI-modell om sagan. Med den lugna onlinerösten skickas sagans text (aldrig namn) till vår röstleverantör för att skapa ljudet. Vi sparar inte sagorna på servern och använder dem inte för reklam. Om appen kraschar kan den skicka en kort teknisk felrapport (aldrig sagan eller barnets namn), som vi sparar i högst 90 dagar. Du kan stänga av det under För vuxna.",
+    "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, teman, längd, lärdomar och språk till vår server, som ber en AI-modell om sagan. Med den lugna onlinerösten skickas sagans text (aldrig namn) till vår röstleverantör för att skapa ljudet; välj ”Enhetens röst” i Inställningar för att behålla den på telefonen. För en sagobild eller nästa del av en saga skickar vi sagans titel, en kort sammanfattning och teman, även då aldrig namn. Vi sparar inte sagorna på servern och använder dem inte för reklam. Om appen kraschar kan den skicka en kort teknisk felrapport (aldrig sagan eller barnets namn), som vi sparar i högst 90 dagar. Du kan stänga av det under För vuxna.",
   gateTitle: "För vuxna",
   gateBody: (a: string, b: string) => `För att fortsätta, vad är ${a} gånger ${b}?`,
   gateWrong: "Inte riktigt. Försök igen.",

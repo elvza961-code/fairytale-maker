@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { Body, FONT, IconButton, Panel, Segmented } from "../components/ui";
+import { Body, FONT, IconButton, Panel, ScreenHeader, Segmented } from "../components/ui";
 import { filterStories, type LibraryFilter } from "../favourites";
 import type { Strings } from "../i18n";
 import { personalise, type SavedStory } from "../story";
@@ -37,9 +37,7 @@ export function Library({
   const shown = filterStories(stories, filter);
   return (
     <View style={{ gap: 12 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: FONT, fontSize: 34, fontWeight: "800", color: p.text, paddingHorizontal: 4 }}>
-        {s.library}
-      </Text>
+      <ScreenHeader p={p} title={s.library} />
       {stories.length > 0 && (
         <Segmented<LibraryFilter>
           p={p}
