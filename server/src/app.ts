@@ -96,7 +96,8 @@ export function createApp(opts: AppOptions) {
       try {
         cache.set(key, await opts.tts.synthesize(text, language));
       } catch (e) {
-        console.error("[tts] failed:", (e as Error).message.slice(0, 200));
+        // Never log the error text: providers can echo the passage (story text) back.
+        console.error("[tts] failed:", errorCode(e));
         res.status(503).json({ error: "tts_unavailable" });
         return;
       }
@@ -147,7 +148,7 @@ export function createApp(opts: AppOptions) {
       res.json(body);
     } catch (e) {
       const reason = e instanceof GenerationError ? e.reason : "upstream";
-      console.error("[story] generation failed:", reason, (e as Error).message);
+      console.error("[story] generation failed:", reason, errorCode(e));
       if (reason === "blocked" || reason === "unsafe_output") {
         res.status(422).json({ error: "unsafe_theme", message: "Let's pick a gentler theme for a bedtime story." });
         return;
@@ -168,9 +169,19 @@ export function createApp(opts: AppOptions) {
       res.status(400).json({ error: "invalid_input", details: [{ field: "", message: "Body must be JSON" }] });
       return;
     }
-    console.error(err);
+    console.error("[server] error:", errorCode(err));
     res.status(500).json({ error: "internal" });
   });
 
   return app;
+}
+
+/** A log-safe summary of an error: its class and HTTP status or code, never its message (which can echo user text). */
+export function errorCode(e: unknown): string {
+  if (!e || typeof e !== "object") return "unknown";
+  const o = e as { name?: unknown; status?: unknown; code?: unknown; constructor?: { name?: string } };
+  const name = typeof o.name === "string" ? o.name : (o.constructor?.name ?? "Error");
+  const status = typeof o.status === "number" ? o.status : undefined;
+  const code = typeof o.code === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(o.code) ? o.code : typeof o.code === "number" ? o.code : undefined;
+  return [name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || "Error", status, code].filter((x) => x !== undefined).join(" ");
 }
