@@ -6,8 +6,13 @@ import { reportStory } from "../api";
 import { Body, Button, Chip, FONT, IconButton, Panel } from "../components/ui";
 import { VOICE_LANG, type Strings } from "../i18n";
 import { createCloudEngine } from "../cloudVoice";
+import { fullyOffline, offlineMap } from "../offlineMatch";
+import { shareStoryPdf } from "../sharePdf";
+import { ParentalGate } from "./Gate";
+import { FavouriteButton } from "./FavouriteButton";
+import type { OfflineState } from "./Library";
 import { ReadAloud, splitSentences, startSleepTimer, type PlayerState, type SpeechEngine } from "../readAloud";
-import { buildReadingUnits } from "../readingUnits";
+import { buildReadingUnits, cloudTexts } from "../readingUnits";
 import { personalise, type SavedStory } from "../story";
 import { SPACE, TYPE, type Palette } from "../theme";
 
@@ -26,6 +31,7 @@ export function StoryScreen({
   bedtime,
   rate,
   cloudVoice,
+  preferCloud,
   textScale,
   onTextScale,
   onBedtime,
@@ -34,6 +40,11 @@ export function StoryScreen({
   painting,
   onReadingChange,
   scrollRef,
+  onFavourite,
+  onRoutine,
+  autoRoutine,
+  offlineState,
+  onSaveOffline,
 }: {
   p: Palette;
   s: Strings;
@@ -41,7 +52,10 @@ export function StoryScreen({
   childNames: string[];
   bedtime: boolean;
   rate: number;
+  /** The server voice is reachable and the parent chose it. */
   cloudVoice: boolean;
+  /** The parent chose the soothing voice (Settings), whether or not the server is reachable now. */
+  preferCloud: boolean;
   textScale: number;
   onTextScale: (n: number) => void;
   onBedtime: (b: boolean) => void;
@@ -52,6 +66,13 @@ export function StoryScreen({
   painting: boolean;
   onReadingChange: (reading: boolean) => void;
   scrollRef: React.RefObject<ScrollViewInstance | null>;
+  onFavourite: () => void;
+  /** Start the goodnight routine. */
+  onRoutine: () => void;
+  /** Start it automatically when read-aloud finishes. */
+  autoRoutine: boolean;
+  offlineState?: OfflineState;
+  onSaveOffline: () => void;
 }) {
   const title = personalise(story.title, childNames, story.language);
   const paragraphs = useMemo(() => story.paragraphs.map((x) => personalise(x, childNames, story.language)), [story, childNames]);
@@ -60,7 +81,12 @@ export function StoryScreen({
   // paragraphs split at the names, and each name is a short device-voice unit, so a name
   // never reaches the server. The device voice reads sentence by sentence.
   // offsets[i] = first unit of paragraph i.
-  const units = useMemo(() => buildReadingUnits(story, childNames, cloudVoice), [story, childNames, cloudVoice]);
+  // Offline voice: saved files hold only the name-free cloud texts, so they keep working
+  // when the name changes. They are used only when the parent chose the soothing voice.
+  const cloudUnits = useMemo(() => buildReadingUnits(story, childNames, true), [story, childNames]);
+  const offline = useMemo(() => offlineMap(story.offlineAudio, cloudTexts(cloudUnits)), [story.offlineAudio, cloudUnits]);
+  const cloud = cloudVoice || (preferCloud && fullyOffline(story.offlineAudio, cloudTexts(cloudUnits)));
+  const units = useMemo(() => (cloud ? cloudUnits : buildReadingUnits(story, childNames, false)), [cloud, cloudUnits, story, childNames]);
   const { sentences, offsets } = useMemo(() => {
     const offs: number[] = [];
     units.forEach((u, i) => {
@@ -78,8 +104,8 @@ export function StoryScreen({
 
   useEffect(() => {
     if (!story.tts) return;
-    const cloud = cloudVoice ? createCloudEngine(story.language, title, expoEngine) : null;
-    const engine = cloud ? routeByVoice(units, cloud, expoEngine) : expoEngine;
+    const cloudEngine = cloud ? createCloudEngine(story.language, title, expoEngine, offline) : null;
+    const engine = cloudEngine ? routeByVoice(units, cloudEngine, expoEngine) : expoEngine;
     const r = new ReadAloud(engine, sentences, { language: VOICE_LANG[story.language], rate: effectiveRate, onChange: setPlayer });
     ctl.current = r;
     setPlayer(r.snapshot);
@@ -90,10 +116,14 @@ export function StoryScreen({
       ctl.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [story.id, story.tts, sentences, cloudVoice, units]);
+  }, [story.id, story.tts, sentences, cloud, units, offline]);
 
   useEffect(() => ctl.current?.setRate(effectiveRate), [effectiveRate]);
   useEffect(() => onReadingChange(player.status === "playing"), [player.status, onReadingChange]);
+  useEffect(() => {
+    if (autoRoutine && player.status === "finished") onRoutine();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.status]);
 
   const setSleep = (min: number) => {
     cancelTimer.current?.();
@@ -115,6 +145,22 @@ export function StoryScreen({
     scrollRef.current?.scrollTo({ y: Math.max(0, y - 140), animated: true });
   }, [current, offsets, scrollRef]);
 
+  const [pdfGate, setPdfGate] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
+  const sharePdf = async () => {
+    setPdfGate(false);
+    setPdfBusy(true);
+    setPdfError(false);
+    try {
+      await shareStoryPdf({ title, paragraphs, language: story.language, footer: s.pdfFooter, accent: p.mode === "light" ? p.accent : "#5B4FD6" });
+    } catch {
+      setPdfError(true);
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   const [reporting, setReporting] = useState(false);
   const [picFailed, setPicFailed] = useState(false);
   useEffect(() => setPicFailed(false), [story.imageUrl]);
@@ -128,6 +174,7 @@ export function StoryScreen({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <IconButton p={p} icon="chevron-back" label={s.back} onPress={onNew} />
         <View style={{ flex: 1 }} />
+        <FavouriteButton p={p} s={s} on={!!story.favourite} onPress={onFavourite} />
         <IconButton p={p} icon="text" size={16} label={s.smaller} onPress={() => onTextScale(Math.max(0.8, +(textScale - 0.15).toFixed(2)))} />
         <IconButton p={p} icon="text" size={26} label={s.larger} onPress={() => onTextScale(Math.min(1.9, +(textScale + 0.15).toFixed(2)))} />
         <IconButton p={p} icon={bedtime ? "moon" : "moon-outline"} label={s.bedtime} selected={bedtime} onPress={() => onBedtime(!bedtime)} />
@@ -145,8 +192,13 @@ export function StoryScreen({
             />
             <Button p={p} kind="secondary" icon="stop" title="" label={s.stop} style={{ width: 60, minHeight: 60 }} disabled={player.status === "idle"} onPress={() => ctl.current?.stop()} />
           </View>
+          {offlineState === "none" && (
+            <Button p={p} kind="plain" icon="cloud-download-outline" title={s.saveOffline} onPress={onSaveOffline} style={{ alignSelf: "flex-start", paddingHorizontal: 0 }} />
+          )}
+          {offlineState === "saving" && <Button p={p} kind="plain" title={s.savingOffline} loading onPress={() => {}} style={{ alignSelf: "flex-start" }} />}
+          {offlineState === "saved" && <Text style={{ fontFamily: FONT, color: p.accent, fontSize: 13 }}>☁️ {s.savedOffline}</Text>}
           <Text style={{ fontFamily: FONT, color: p.textMuted, fontSize: 13 }}>
-            {cloudVoice ? `🎙 ${s.voiceCloud}` : `🔈 ${s.voiceDevice}`}
+            {cloud ? `🎙 ${s.voiceCloud}` : `🔈 ${s.voiceDevice}`}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <Text style={{ fontFamily: FONT, color: p.textMuted, fontSize: 14, marginRight: 4 }}>{s.sleepTimer}</Text>
@@ -190,7 +242,7 @@ export function StoryScreen({
           </View>
           {paragraphs.map((para, pi) => {
             const start = offsets[pi];
-            const parts = cloudVoice ? [para] : splitSentences(para);
+            const parts = cloud ? [para] : splitSentences(para);
             return (
               <Text
                 key={pi}
@@ -198,7 +250,7 @@ export function StoryScreen({
                 style={{ fontFamily: FONT, fontSize, lineHeight: Math.round(fontSize * 1.6), color: p.text, marginBottom: Math.round(fontSize * 0.9) }}
               >
                 {parts.map((sent, si) => (
-                  <Text key={si} style={(cloudVoice ? currentPara === pi : start + si === current) ? { backgroundColor: p.highlight, borderRadius: 4 } : undefined}>
+                  <Text key={si} style={(cloud ? currentPara === pi : start + si === current) ? { backgroundColor: p.highlight, borderRadius: 4 } : undefined}>
                     {sent}
                     {si < parts.length - 1 ? " " : ""}
                   </Text>
@@ -218,6 +270,15 @@ export function StoryScreen({
       </View>
 
       <Button p={p} kind="secondary" icon="arrow-forward-circle-outline" title={s.continueStory} onPress={onContinue} />
+
+      <Button p={p} kind="secondary" icon="moon" title={s.routine} onPress={onRoutine} />
+
+      {pdfGate ? (
+        <ParentalGate p={p} s={s} onPass={() => void sharePdf()} onCancel={() => setPdfGate(false)} />
+      ) : (
+        <Button p={p} kind="secondary" icon="share-outline" title={pdfError ? s.pdfFailed : s.sharePdf} loading={pdfBusy} onPress={() => setPdfGate(true)} />
+      )}
+
       <View style={{ flexDirection: "row", gap: 12 }}>
         <Button p={p} kind="secondary" icon="flag-outline" title={reported ? s.reportThanks : s.report} disabled={reported} onPress={() => setReporting(true)} style={{ flex: 1 }} />
         <Button p={p} icon="sparkles" title={s.newStory} onPress={onNew} style={{ flex: 1 }} />

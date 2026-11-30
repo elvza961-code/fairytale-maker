@@ -14,8 +14,11 @@ export function createCloudEngine(
   language: Language,
   storyTitle: string,
   fallback: SpeechEngine,
+  /** Offline voice: name-free unit text -> audio file saved on the device. Played first, no server needed. */
+  local: Map<string, string> = new Map(),
 ): SpeechEngine {
   const urls = new Map<string, Promise<string>>();
+  for (const [text, uri] of local) urls.set(text, Promise.resolve(uri));
   let player: AudioPlayer | null = null;
   let sub: { remove(): void } | null = null;
   let onFallbackNow = false;
@@ -73,7 +76,7 @@ export function createCloudEngine(
           onFallbackNow = true;
           fallback.speak(t, { ...o, onDone: next });
         };
-        if (cloudBroken) return device(seg);
+        if (cloudBroken && !local.has(seg)) return device(seg);
         onFallbackNow = false;
         urlFor(seg)
           .then((uri) => {

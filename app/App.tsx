@@ -14,11 +14,22 @@ import { AiConsent, ParentalGate } from "./src/screens/Gate";
 import { Library } from "./src/screens/Library";
 import { Settings as SettingsScreen } from "./src/screens/Settings";
 import { StoryScreen } from "./src/screens/Story";
+import { Bedtime } from "./src/screens/Bedtime";
+import { NightlyLimitReached } from "./src/screens/NightlyLimit";
+import type { OfflineState } from "./src/screens/Library";
+import { toggleFavourite, trimLibrary } from "./src/favourites";
+import { buildReadingUnits, cloudTexts } from "./src/readingUnits";
+import { deleteStoryAudio, offlineVoiceSupported, saveStoryAudio } from "./src/offlineVoice";
+import { limitReached, recordStory } from "./src/usageCap";
+import { installCrashReporting, setCrashContext } from "./src/crashReport";
+import { CrashBoundary } from "./src/screens/CrashBoundary";
+
+installCrashReporting();
 import { defaultSettings, loadLibrary, loadSettings, newId, saveLibrary, saveSettings, type Settings } from "./src/storage";
 import { heroNames, normaliseTheme, sceneForTheme, storyThemes, type Language, type SavedStory } from "./src/story";
 import { BEDTIME, DARK, LIGHT, MAX_WIDTH, sceneColors } from "./src/theme";
 
-type Route = "home" | "writing" | "error" | "story" | "library" | "settings";
+type Route = "home" | "writing" | "error" | "story" | "library" | "settings" | "bedtime";
 
 const deviceLanguage = (): Language => (getLocales()[0]?.languageCode === "sv" ? "sv" : "en");
 
@@ -49,6 +60,9 @@ function Main() {
       setPictures(f.images);
     });
   const inFlight = useRef(false);
+  const [saving, setSaving] = useState<Set<string>>(new Set());
+  const libRef = useRef<SavedStory[]>([]);
+  libRef.current = library;
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
@@ -69,14 +83,22 @@ function Main() {
   }, []);
 
   const setLib = (next: SavedStory[]) => {
+    // Remove saved voice files for stories that are gone.
+    const keep = new Set(next.map((x) => x.id));
+    for (const old of libRef.current) if (!keep.has(old.id) && old.offlineAudio) deleteStoryAudio(old.id);
+    libRef.current = next;
     setLibrary(next);
     void saveLibrary(next);
+    setStory((cur) => (cur ? (next.find((x) => x.id === cur.id) ?? cur) : cur));
   };
 
   const go = (r: Route) => {
     setRoute(r);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
+
+  // Crash reports read the latest settings; the child's name is scrubbed before sending.
+  setCrashContext(() => ({ enabled: !!settings?.aiConsent && (settings?.crashReports ?? false), names: settings?.lastForm.childNames ?? [], route }));
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: scheme === "dark" ? "#000" : "#F2F2F7" }} />;
 
@@ -85,6 +107,37 @@ function Main() {
   const form = settings.lastForm;
   const scene =
     settings.background !== "auto" ? settings.background : sceneForTheme(route === "story" && story ? storyThemes(story) : form.themes);
+
+  const overLimit = limitReached(settings.storyLog ?? [], settings.nightlyLimit ?? 0);
+
+  const favourite = (id: string) => setLib(toggleFavourite(libRef.current, id));
+
+  const offlineState = (st: SavedStory): OfflineState | undefined => {
+    if (!offlineVoiceSupported || !st.tts) return undefined;
+    if (saving.has(st.id)) return "saving";
+    if (st.offlineAudio) return "saved";
+    // Offered only when the parent chose the soothing voice and the server has it.
+    return settings.voice === "cloud" && cloudVoice ? "none" : undefined;
+  };
+
+  const saveOffline = async (st: SavedStory) => {
+    if (saving.has(st.id)) return;
+    setSaving((x) => new Set(x).add(st.id));
+    try {
+      // Only the name-free cloud texts are sent to /api/tts and saved; names stay on the device voice.
+      const texts = cloudTexts(buildReadingUnits(st, st.heroes ?? form.childNames, true));
+      const audio = await saveStoryAudio(st.id, texts, st.language);
+      setLib(libRef.current.map((x) => (x.id === st.id ? { ...x, offlineAudio: audio } : x)));
+    } catch {
+      // Leave the download button so the parent can try again.
+    } finally {
+      setSaving((x) => {
+        const n = new Set(x);
+        n.delete(st.id);
+        return n;
+      });
+    }
+  };
 
   // Page colour and the fade behind the tab bar follow the scene so the bottom edge blends in.
   const sceneSet = sceneColors(scene, p.mode !== "light");
@@ -110,6 +163,7 @@ function Main() {
     lastAfter.current = after;
     // One generation at a time, however fast Create is tapped (UAT F8).
     if (inFlight.current) return;
+    if (limitReached(settings.storyLog ?? [], settings.nightlyLimit ?? 0)) return;
     inFlight.current = true;
     go("writing");
     try {
@@ -147,7 +201,8 @@ function Main() {
         seriesId: after ? (after.seriesId ?? after.id) : undefined,
         chapter: after ? (after.chapter ?? 1) + 1 : undefined,
       };
-      setLib([saved, ...library].slice(0, 200));
+      setLib(trimLibrary([saved, ...libRef.current]));
+      update({ storyLog: recordStory(settings.storyLog ?? []) });
       setStory(saved);
       go("story");
       if (pictures) void paint(saved);
@@ -163,7 +218,7 @@ function Main() {
   const onboarding = !settings.gatePassed ? (
     <ParentalGate p={p} s={s} onPass={() => update({ gatePassed: true })} />
   ) : !settings.aiConsent ? (
-    <AiConsent p={p} s={s} onAgree={() => update({ aiConsent: true })} />
+    <AiConsent p={p} s={s} onAgree={() => update({ aiConsent: true })} crashReports={settings.crashReports ?? true} onCrashReports={(crashReports) => update({ crashReports })} />
   ) : null;
 
   let content: React.ReactNode;
@@ -180,6 +235,7 @@ function Main() {
         bedtime={settings.bedtime}
         rate={settings.rate}
         cloudVoice={cloudVoice && settings.voice === "cloud"}
+        preferCloud={settings.voice === "cloud"}
         textScale={settings.textScale}
         onTextScale={(textScale) => update({ textScale })}
         onBedtime={(bedtime) => update({ bedtime })}
@@ -188,6 +244,11 @@ function Main() {
         painting={painting === story.id}
         onReadingChange={setReading}
         scrollRef={scrollRef}
+        onFavourite={() => favourite(story.id)}
+        onRoutine={() => setRoute("bedtime")}
+        autoRoutine={settings.routineAfterStory ?? false}
+        offlineState={offlineState(story)}
+        onSaveOffline={() => void saveOffline(story)}
       />
     );
   else if (route === "library")
@@ -202,6 +263,9 @@ function Main() {
           go("story");
         }}
         onDelete={(id) => setLib(library.filter((x) => x.id !== id))}
+        onFavourite={favourite}
+        offlineState={offlineState}
+        onSaveOffline={(st) => void saveOffline(st)}
       />
     );
   else if (route === "settings")
@@ -227,12 +291,35 @@ function Main() {
           checkServer();
         }}
         onDeleteAll={() => setLib([])}
+        nightlyLimit={settings.nightlyLimit ?? 0}
+        onNightlyLimit={(nightlyLimit) => update({ nightlyLimit })}
+        routineAfterStory={settings.routineAfterStory ?? false}
+        onRoutineAfterStory={(routineAfterStory) => update({ routineAfterStory })}
+        crashReports={settings.crashReports ?? true}
+        onCrashReports={(crashReports) => update({ crashReports })}
       />
     );
-  else content = <Home p={p} s={s} form={form} onChange={(lastForm) => update({ lastForm })} onCreate={() => void create()} onSettings={() => go("settings")} />;
+  else content = <Home p={p} s={s} form={form} onChange={(lastForm) => update({ lastForm })} onCreate={() => void create()} onSettings={() => go("settings")} limitPanel={overLimit ? <NightlyLimitReached p={p} s={s} onLibrary={() => go("library")} /> : undefined} />;
 
   const tab = route === "library" ? "library" : route === "settings" ? "settings" : "home";
   const showTabs = !onboarding && route !== "writing";
+
+  if (route === "bedtime" && !onboarding)
+    return (
+      <View style={{ flex: 1, backgroundColor: BEDTIME.sky[1] }}>
+        <StatusBar style={BEDTIME.statusBar} hidden />
+        <Background palette={BEDTIME} scene={scene} still />
+        <Bedtime
+          p={BEDTIME}
+          s={s}
+          childName={(story?.heroes ?? heroNames(form.childNames)).join(" & ")}
+          language={settings.language}
+          voice={!!story?.tts}
+          rate={settings.rate}
+          onDone={() => go(story ? "story" : "home")}
+        />
+      </View>
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: p.mode === "bedtime" ? p.sky[1] : sceneSet.sky[1] }}>
@@ -244,7 +331,11 @@ function Main() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110, paddingHorizontal: 16 }}
         >
-          <View style={{ width: "100%", maxWidth: MAX_WIDTH, alignSelf: "center" }}>{content}</View>
+          <View style={{ width: "100%", maxWidth: MAX_WIDTH, alignSelf: "center" }}>
+            <CrashBoundary key={route} p={p} s={s} onReset={() => go("home")}>
+              {content}
+            </CrashBoundary>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
       {showTabs && (

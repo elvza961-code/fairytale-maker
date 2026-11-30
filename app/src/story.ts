@@ -42,6 +42,10 @@ export interface SavedStory {
   heroes?: string[];
   /** v1 stories stored a single theme. */
   theme?: string;
+  /** Starred in the library; favourites are never trimmed away. */
+  favourite?: boolean;
+  /** Soothing-voice audio saved on the device for offline listening. */
+  offlineAudio?: { texts: string[]; uris: string[] };
   /** Short recap written by the model (name-free); used to continue the story. */
   summary?: string;
   /** Continue-the-story: all parts of one tale share a seriesId; chapter starts at 1. */

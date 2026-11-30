@@ -5,6 +5,7 @@ import { GenerationError, generateStory, type StoryModel } from "./generator.js"
 import { checkStory, checkTheme } from "./safety.js";
 import { buildImagePrompt, type ImageProvider, type StoryImage } from "./images.js";
 import { AudioCache, BlobCache, type TtsProvider } from "./tts.js";
+import { crashSchema, scrubCrash, type CrashRecord } from "./crash.js";
 import { z } from "zod";
 import { LANGUAGES, storyRequestSchema, storyWordCount, type StoryResponse } from "./story.js";
 
@@ -31,6 +32,8 @@ export interface AppOptions {
   ttsLimits?: { perHour?: number; perDay?: number };
   /** Where "Report this story" submissions go. Defaults to a console log. */
   onReport?: (report: StoryReport) => void;
+  /** Where crash reports go (already scrubbed). Defaults to one console line. */
+  onCrash?: (crash: CrashRecord) => void;
 }
 
 export interface StoryReport {
@@ -103,7 +106,8 @@ export function createApp(opts: AppOptions) {
       try {
         cache.set(key, await opts.tts.synthesize(text, language));
       } catch (e) {
-        console.error("[tts] failed:", (e as Error).message.slice(0, 200));
+        // Never log the error text: providers can echo the passage (story text) back.
+        console.error("[tts] failed:", errorCode(e));
         res.status(503).json({ error: "tts_unavailable" });
         return;
       }
@@ -121,6 +125,17 @@ export function createApp(opts: AppOptions) {
     }
     res.set({ "Content-Type": audio.mime, "Cache-Control": "public, max-age=86400", "Content-Length": String(audio.audio.length) });
     res.send(audio.audio);
+  });
+
+  // Crash reports from the app: no IP kept, scrubbed again here, small and rate limited.
+  app.post("/api/crash", limiter(3_600_000, 30), (req, res) => {
+    const parsed = crashSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_input" });
+      return;
+    }
+    (opts.onCrash ?? ((c) => console.log("[crash]", JSON.stringify(c))))(scrubCrash(parsed.data));
+    res.status(204).end();
   });
 
   const imageCache = new BlobCache<StoryImage>((v) => v.image.length, (opts.imageCacheMb ?? 30) * 1024 * 1024);
@@ -156,7 +171,7 @@ export function createApp(opts: AppOptions) {
         imageCache.set(key, await opts.images.illustrate(prompt));
       } catch (e) {
         // Log no prompt text: provider messages can echo it.
-        console.error("[image] failed:", (e as Error).name, (e as { status?: number }).status ?? "");
+        console.error("[image] failed:", errorCode(e));
         res.status(503).json({ error: "images_unavailable" });
         return;
       }
@@ -207,7 +222,7 @@ export function createApp(opts: AppOptions) {
       res.json(body);
     } catch (e) {
       const reason = e instanceof GenerationError ? e.reason : "upstream";
-      console.error("[story] generation failed:", reason, (e as Error).message);
+      console.error("[story] generation failed:", reason, errorCode(e));
       if (reason === "blocked" || reason === "unsafe_output") {
         res.status(422).json({ error: "unsafe_theme", message: "Let's pick a gentler theme for a bedtime story." });
         return;
@@ -228,9 +243,19 @@ export function createApp(opts: AppOptions) {
       res.status(400).json({ error: "invalid_input", details: [{ field: "", message: "Body must be JSON" }] });
       return;
     }
-    console.error(err);
+    console.error("[server] error:", errorCode(err));
     res.status(500).json({ error: "internal" });
   });
 
   return app;
+}
+
+/** A log-safe summary of an error: its class and HTTP status or code, never its message (which can echo user text). */
+export function errorCode(e: unknown): string {
+  if (!e || typeof e !== "object") return "unknown";
+  const o = e as { name?: unknown; status?: unknown; code?: unknown; constructor?: { name?: string } };
+  const name = typeof o.name === "string" ? o.name : (o.constructor?.name ?? "Error");
+  const status = typeof o.status === "number" ? o.status : undefined;
+  const code = typeof o.code === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(o.code) ? o.code : typeof o.code === "number" ? o.code : undefined;
+  return [name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || "Error", status, code].filter((x) => x !== undefined).join(" ");
 }

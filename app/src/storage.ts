@@ -15,6 +15,14 @@ export interface Settings {
   voice: "cloud" | "device";
   /** Background scene, or "auto" to match the story's themes. */
   background: "auto" | Scene;
+  /** New stories allowed per night (0 = no limit). */
+  nightlyLimit: number;
+  /** When stories were created, for the nightly limit (kept for two days). */
+  storyLog: string[];
+  /** Start the goodnight routine automatically when read-aloud finishes. */
+  routineAfterStory: boolean;
+  /** Send scrubbed crash reports to our server (grown-ups can turn it off). */
+  crashReports: boolean;
 }
 
 /** Reading speeds offered in Settings. */
@@ -30,7 +38,7 @@ const LIBRARY = "fm.library.v1";
 export const DEFAULT_FORM: StoryForm = { childNames: [""], age: null, themes: [], length: null, tts: false, lessons: [] };
 
 export function defaultSettings(language: Language): Settings {
-  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", voice: "cloud" };
+  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", voice: "cloud", nightlyLimit: 0, storyLog: [], routineAfterStory: false, crashReports: true };
 }
 
 export async function loadSettings(fallbackLanguage: Language): Promise<Settings> {

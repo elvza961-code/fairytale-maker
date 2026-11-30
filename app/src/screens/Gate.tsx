@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Body, Button, ErrorText, FONT, Panel } from "../components/ui";
+import { Body, Button, ErrorText, FONT, Panel, ToggleRow } from "../components/ui";
 import type { Strings } from "../i18n";
 import type { Palette } from "../theme";
 
@@ -43,7 +43,20 @@ export function ParentalGate({ p, s, onPass, onCancel }: { p: Palette; s: String
   );
 }
 
-export function AiConsent({ p, s, onAgree }: { p: Palette; s: Strings; onAgree: () => void }) {
+export function AiConsent({
+  p,
+  s,
+  onAgree,
+  crashReports,
+  onCrashReports,
+}: {
+  p: Palette;
+  s: Strings;
+  onAgree: () => void;
+  /** First-run choice for anonymous crash reports (on by default, PM decision). */
+  crashReports: boolean;
+  onCrashReports: (b: boolean) => void;
+}) {
   return (
     <Panel p={p}>
       <Text style={{ fontSize: 44, textAlign: "center" }} accessible={false}>
@@ -56,6 +69,9 @@ export function AiConsent({ p, s, onAgree }: { p: Palette; s: Strings; onAgree: 
       <Body p={p} style={{ marginTop: 12, color: p.textMuted, fontSize: 14 }}>
         {s.privacyBody}
       </Body>
+      <View style={{ marginTop: 16 }}>
+        <ToggleRow p={p} label={s.consentCrash} value={crashReports} onChange={onCrashReports} />
+      </View>
       <Button p={p} title={s.consentAgree} onPress={onAgree} style={{ marginTop: 20 }} />
     </Panel>
   );

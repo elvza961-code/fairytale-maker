@@ -50,31 +50,71 @@ jobs:
       - name: Install
         working-directory: app
         run: npm ci
+      # Google Play needs a higher versionCode for every upload: use 100 + the CI run number.
+      - name: Set Android versionCode
+        working-directory: app
+        run: |
+          node -e "const f='app.json';const j=require('./'+f);j.expo.android.versionCode=100+Number(process.env.RUN);require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+        env:
+          RUN: ${{ github.run_number }}
       - name: Generate Android project
         working-directory: app
         run: npx expo prebuild -p android --no-install --clean
-      - name: Build release APK
+      - name: Build release APK and Play bundle (AAB)
         working-directory: app/android
-        run: ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g"
+        run: ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g"
+      # Optional upload key for Google Play (repo secrets). Without it, both files keep the
+      # default debug signature: the APK installs fine, but Play will refuse that AAB.
+      - name: Sign with the upload key
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "signed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          OUT=app/android/app/build/outputs
+          # AAB: replace the debug signature with the upload key.
+          zip -q -d $OUT/bundle/release/app-release.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.MF' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$RUNNER_TEMP/upload.jks" \
+            -storepass "$STORE_PASS" -keypass "${KEY_PASS:-$STORE_PASS}" $OUT/bundle/release/app-release.aab "$KEY_ALIAS"
+          # APK: re-sign with apksigner from the preinstalled build tools.
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/upload.jks" --ks-pass env:STORE_PASS --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:${KEY_PASS:-$STORE_PASS}" $OUT/apk/release/app-release.apk
+          rm -f "$RUNNER_TEMP/upload.jks"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Name the APK
         id: apk
         run: |
           VERSION=$(node -p "require('./app/app.json').expo.version")
           FILE="fairytale-maker-v${VERSION}-build${{ github.run_number }}.apk"
           cp app/android/app/build/outputs/apk/release/app-release.apk "$FILE"
+          AAB="fairytale-maker-v${VERSION}-build${{ github.run_number }}.aab"
+          cp app/android/app/build/outputs/bundle/release/app-release.aab "$AAB"
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "aab=$AAB" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: fairytale-maker-apk
-          path: ${{ steps.apk.outputs.file }}
+          name: fairytale-maker-android
+          path: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.aab }}
       - name: Publish as a GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.file }}" \
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            AAB_NOTE="The .aab is signed with your upload key and ready for Google Play Console."
+          else
+            AAB_NOTE="The .aab is not signed with an upload key yet (add the ANDROID_KEYSTORE_* secrets), so Google Play will refuse it."
+          fi
+          gh release create "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.file }}" "${{ steps.apk.outputs.aab }}" \
             --title "Fairytale Maker ${{ steps.apk.outputs.tag }}" \
-            --notes "Android APK. Download on the phone, open it and allow installing from this source."
+            --notes "Android APK: download on the phone, open it and allow installing from this source. $AAB_NOTE"
 
   docker:
     needs: test
