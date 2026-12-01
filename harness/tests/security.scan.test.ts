@@ -41,8 +41,13 @@ describe.skipIf(!hasApp)("S4 client never holds the Gemini key", () => {
   });
 
   it("S4 the app never imports the Gemini SDK or calls Google directly", () => {
+    // Exception: the "own AI key" path (Elvis, 2026-12-01) calls Google with the parent's own key
+    // from secure storage. Only app/src/directAi.ts may, and it must not read any env variable.
+    const OWN_KEY = path.join("src", "directAi.ts");
     const hits = files.filter((f) => /@google\/genai|generativelanguage\.googleapis\.com|GEMINI_API_KEY/.test(readFileSync(f, "utf8")));
-    expect(hits.map((f) => path.relative(APP_DIR, f))).toEqual([]);
+    expect(hits.map((f) => path.relative(APP_DIR, f)).filter((f) => f !== OWN_KEY)).toEqual([]);
+    const own = path.join(APP_DIR, OWN_KEY);
+    if (existsSync(own)) expect(readFileSync(own, "utf8")).not.toMatch(/process\.env|EXPO_PUBLIC_|@google\/genai/);
   });
 
   it("X2 the child's name is never put in a request to the backend", () => {

@@ -32,6 +32,9 @@ React Native storage is mocked.
 | `tests/app.cloudVoice.test.ts` | Child's name never in cloud-voice text (`buildReadingUnits` in `app/src/readingUnits.ts`), name spoken by device voice, "This device"/offline never uses cloud | PRIV |
 | `tests/server.crash.test.ts` | `/api/crash`: 204, 400 on bad shape, unknown fields dropped, server scrubbing, no IP, 30/hour limit, 90-day file pruning | CR S5 PRIV |
 | `tests/app.crash.test.ts` | Child's name (and siblings) scrubbed from crash message/stack, throttle 5/session, nothing sent when crash reports are off | CR PRIV |
+| `tests/next.bosnian.test.ts` | Next release: Bosnian strings complete, bs-BA voice, Bosnian unsafe themes refused on phone and server (in sync), /api/story + /api/tts accept bs, prompt says Bosnian; theme picks reset on language change via `storage.withLanguage` (Elvis bug 7); name split in Bosnian | P3 P4 P7 P9 |
+| `tests/app.storyCore.parity.test.ts` | The phone's copy of the prompt and generator (`app/src/storyCore.ts`, used with own AI keys) matches `server/src`: system prompt, user prompt per language/length/heroes, token budget, parsing, length and safety retries | P6 |
+| `tests/next.keys.test.ts` | Next release: own API keys in secure storage only (`app/src/keys.ts`), direct path (`app/src/directAi.ts`) sends the key only to the provider in a header, never to our server, never logged on 200/401/429/500, request has {{CHILD}} not the name, unsafe theme = zero fetches; crash scrubbing removes key-shaped tokens | P5 P6 P7 P9 |
 | `tests/app.logic.test.ts` | Form rules, name rules, `{{CHILD}}` substitution, library and settings surviving a restart (AsyncStorage is replaced by an in-memory mock), API client error mapping, and that `App.tsx` never puts the name in the story request | F1 F5 F6 F7 G5 U10 X1 X2 X3 X4 X5 |
 
 ## Story checks (`src/eval`)

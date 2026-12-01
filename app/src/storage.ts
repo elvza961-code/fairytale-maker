@@ -23,6 +23,8 @@ export interface Settings {
   routineAfterStory: boolean;
   /** Send scrubbed crash reports to our server (grown-ups can turn it off). */
   crashReports: boolean;
+  /** The parent's own AI company and model. The key itself is only in secure storage (keys.ts). */
+  ownAi: { provider: string; model: string } | null;
 }
 
 /** Reading speeds offered in Settings. */
@@ -38,7 +40,7 @@ const LIBRARY = "fm.library.v1";
 export const DEFAULT_FORM: StoryForm = { childNames: [""], age: null, themes: [], length: null, tts: false, lessons: [] };
 
 export function defaultSettings(language: Language): Settings {
-  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", voice: "cloud", nightlyLimit: 0, storyLog: [], routineAfterStory: false, crashReports: true };
+  return { language, gatePassed: false, aiConsent: false, bedtime: false, rate: 1, textScale: 1, lastForm: DEFAULT_FORM, serverUrl: "", background: "auto", voice: "cloud", nightlyLimit: 0, storyLog: [], routineAfterStory: false, crashReports: true, ownAi: null };
 }
 
 export async function loadSettings(fallbackLanguage: Language): Promise<Settings> {

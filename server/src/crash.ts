@@ -27,6 +27,10 @@ export interface CrashRecord extends CrashInput {
 /** Removes things that could identify a person or carry story text. */
 export function scrubText(t: string, max = 300): string {
   return t
+    // API keys (own-key feature): Bearer tokens, known prefixes, and long letter+digit runs.
+    .replace(/\b(Bearer|Basic)\s+[^\s"'`,;]+/gi, "$1 <key>")
+    .replace(/\b(sk-ant-|sk-proj-|sk-or-|sk-|AIza|xai-)[A-Za-z0-9_-]{8,}/g, "<key>")
+    .replace(/[A-Za-z0-9_-]{24,}/g, (m) => (/[A-Za-z]/.test(m) && /\d/.test(m) ? "<key>" : m))
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "<email>")
     .replace(/(https?:\/\/[^\s?#"')]+)[?#][^\s"')]*/g, "$1")
     .replace(/\+?\d[\d\s-]{7,}\d/g, "<number>")

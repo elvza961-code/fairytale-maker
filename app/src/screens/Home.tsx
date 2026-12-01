@@ -222,9 +222,14 @@ export function Writing({ p, s }: { p: Palette; s: Strings }) {
   );
 }
 
-export function GenerationError({ p, s, kind, onRetry, onBack }: { p: Palette; s: Strings; kind: "offline" | "unsafe" | "rate_limited" | "failed" | "invalid"; onRetry: () => void; onBack: () => void }) {
-  const [title, body, emoji] =
-    kind === "unsafe" ? [s.unsafe, s.unsafeBody, "🌈"] : kind === "rate_limited" ? [s.rateLimited, s.rateLimitedBody, "☕️"] : kind === "offline" ? [s.oops, s.offline, "📡"] : [s.oops, s.oopsBody, "🦉"];
+export type ErrorKind = "offline" | "unsafe" | "rate_limited" | "failed" | "invalid" | `key_${keyof Strings["keyErrors"]}`;
+
+export function GenerationError({ p, s, kind, onRetry, onBack }: { p: Palette; s: Strings; kind: ErrorKind; onRetry: () => void; onBack: () => void }) {
+  // Own AI key problems (Developer 2): explain what the AI company said.
+  const keyProblem = kind.startsWith("key_") ? (kind.slice(4) as keyof Strings["keyErrors"]) : null;
+  const [title, body, emoji] = keyProblem
+    ? [s.ownKeyProblem, s.keyErrors[keyProblem], "🔑"]
+    : kind === "unsafe" ? [s.unsafe, s.unsafeBody, "🌈"] : kind === "rate_limited" ? [s.rateLimited, s.rateLimitedBody, "☕️"] : kind === "offline" ? [s.oops, s.offline, "📡"] : [s.oops, s.oopsBody, "🦉"];
   return (
     <Panel p={p} style={{ alignItems: "center", paddingVertical: 32 }}>
       <Text accessible={false} style={{ fontSize: 56 }}>
@@ -238,7 +243,7 @@ export function GenerationError({ p, s, kind, onRetry, onBack }: { p: Palette; s
       </Body>
       <View style={{ flexDirection: "row", gap: 12, marginTop: 20, alignSelf: "stretch" }}>
         <Button p={p} kind="secondary" title={s.back} onPress={onBack} style={{ flex: 1 }} />
-        {kind !== "unsafe" && kind !== "rate_limited" && <Button p={p} title={s.retry} icon="refresh" onPress={onRetry} style={{ flex: 1 }} />}
+        {kind !== "unsafe" && kind !== "rate_limited" && keyProblem !== "key_invalid" && keyProblem !== "no_credit" && keyProblem !== "model_not_found" && <Button p={p} title={s.retry} icon="refresh" onPress={onRetry} style={{ flex: 1 }} />}
       </View>
     </Panel>
   );
