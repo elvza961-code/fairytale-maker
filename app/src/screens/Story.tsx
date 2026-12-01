@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Modal, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
 import { reportStory } from "../api";
 import { Body, Button, Chip, FONT, IconButton, Panel } from "../components/ui";
-import { VOICE_LANG, type Strings } from "../i18n";
+import { cachedVoiceLanguage } from "../deviceVoice";
+import type { Strings } from "../i18n";
 import { createCloudEngine } from "../cloudVoice";
 import { fullyOffline, offlineMap } from "../offlineMatch";
 import { shareStoryPdf } from "../sharePdf";
@@ -106,7 +107,7 @@ export function StoryScreen({
     if (!story.tts) return;
     const cloudEngine = cloud ? createCloudEngine(story.language, title, expoEngine, offline) : null;
     const engine = cloudEngine ? routeByVoice(units, cloudEngine, expoEngine) : expoEngine;
-    const r = new ReadAloud(engine, sentences, { language: VOICE_LANG[story.language], rate: effectiveRate, onChange: setPlayer });
+    const r = new ReadAloud(engine, sentences, { language: cachedVoiceLanguage(story.language), rate: effectiveRate, onChange: setPlayer });
     ctl.current = r;
     setPlayer(r.snapshot);
     return () => {

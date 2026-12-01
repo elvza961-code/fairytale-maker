@@ -1,6 +1,7 @@
 /** Shared client-side story types and helpers (mirror server/src/story.ts). */
 export type StoryLength = "short" | "medium" | "long";
-export type Language = "en" | "sv";
+export type Language = "en" | "sv" | "bs";
+export const LANGUAGES: Language[] = ["en", "sv", "bs"];
 export const LESSONS = ["kindness", "bravery", "sharing", "honesty", "patience", "friendship"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
@@ -62,8 +63,8 @@ export function storyThemes(s: SavedStory): string[] {
 /** Placeholder -> name map for this device. Missing names get a friendly fallback. */
 export function nameMap(childNames: string[], language: Language): Record<string, string> {
   const [a, b] = childNames.map((n) => n.trim());
-  const one = language === "sv" ? "det lilla barnet" : "the little one";
-  const two = language === "sv" ? "syskonet" : "their sibling";
+  const one = { en: "the little one", sv: "det lilla barnet", bs: "mališan" }[language] ?? "the little one";
+  const two = { en: "their sibling", sv: "syskonet", bs: "brat ili sestra" }[language] ?? "their sibling";
   return { [CHILD_PLACEHOLDER]: a || one, [CHILD2_PLACEHOLDER]: b || two };
 }
 

@@ -140,28 +140,54 @@ export async function reportStory(r: { reason: string; title: string; paragraphs
  * Demo build (EXPO_PUBLIC_DEMO=1): writes a sample story on the device with no
  * server, for previews where no API is reachable. Never used in real builds.
  */
+const DEMO: Record<Language, {
+  and: string; friend: string; end: string;
+  title: (t: string) => string; part: (n: number) => string; summary: (h: string, t: string) => string;
+  lines: (h: string, t: string) => string[];
+}> = {
+  en: {
+    and: "and", friend: "a curious little friend", end: "And so, snug and happy, everyone drifted off to sleep. The end.",
+    title: (t) => `The Little Tale of ${t}`, part: (n) => ` (part ${n})`, summary: (h, t) => `${h} helps someone in a land full of ${t}.`,
+    lines: (h, t) => [
+      `Once upon a time, in a land full of ${t}, ${h} lived in a little house with a bright red roof.`,
+      `Every morning ${h} looked out of the window and wondered what the day might bring.`,
+      `One day a small sound came from behind the hill, so ${h} tiptoed over to see.`,
+      `There sat someone who needed a helping hand, and ${h} knew just what to do.`,
+      `Together they fixed the problem, one step at a time, with patience and a big smile.`,
+    ],
+  },
+  sv: {
+    and: "och", friend: "en nyfiken liten vän", end: "Och så somnade alla, varma och glada. Snipp snapp snut, så var sagan slut.",
+    title: (t) => `Sagan om ${t}`, part: (n) => ` (del ${n})`, summary: (h, t) => `${h} hjälper någon i ett land fullt av ${t}.`,
+    lines: (h, t) => [
+      `Det var en gång, i ett land fullt av ${t}, där ${h} bodde i ett litet hus med ett rött tak.`,
+      `Varje morgon tittade ${h} ut genom fönstret och undrade vilket äventyr dagen skulle bjuda på.`,
+      `En dag hördes ett litet ljud bakom kullen, och ${h} gick försiktigt dit för att se.`,
+      `Där satt någon som behövde hjälp, och ${h} visste precis vad som skulle göras.`,
+      `Tillsammans löste de problemet, steg för steg, med tålamod och ett stort leende.`,
+    ],
+  },
+  bs: {
+    and: "i", friend: "jedan znatiželjni mali prijatelj", end: "I tako su svi, topli i sretni, utonuli u san. Kraj.",
+    title: (t) => `Mala priča o temi: ${t}`, part: (n) => ` (${n}. dio)`, summary: (h, t) => `${h} pomaže nekome u zemlji punoj tema: ${t}.`,
+    lines: (h, t) => [
+      `Bio jednom jedan kraj pun tema: ${t}, i tamo je ${h} živio u maloj kući s crvenim krovom.`,
+      `Svakog jutra ${h} je gledao kroz prozor i pitao se kakvu će avanturu dan donijeti.`,
+      `Jednog dana iza brežuljka se začuo tihi zvuk, pa je ${h} polako otišao da vidi.`,
+      `Tamo je sjedio neko kome je trebala pomoć, a ${h} je tačno znao šta treba uraditi.`,
+      `Zajedno su riješili problem, korak po korak, sa strpljenjem i velikim osmijehom.`,
+    ],
+  },
+};
+
 async function demoStory(req: { age: number; themes: string[]; length: StoryLength; language: Language; heroCount: number; previous?: PreviousPart }): Promise<StoryResult> {
   await new Promise((r) => setTimeout(r, 1500));
   if (!req.themes.every((t) => checkTheme(t).ok)) throw new ApiError("unsafe");
-  const body = { ...req, theme: req.themes.join(req.language === "sv" ? " och " : " and ") };
-  const target = { short: 1000, medium: 1800, long: 3200 }[body.length];
-  const hero = body.heroCount >= 2 ? `{{CHILD}} ${req.language === "sv" ? "och" : "and"} {{CHILD2}}` : body.heroCount === 1 ? "{{CHILD}}" : body.language === "sv" ? "en nyfiken liten vän" : "a curious little friend";
-  const sv = body.language === "sv";
-  const lines = sv
-    ? [
-        `Det var en gång, i ett land fullt av ${body.theme.toLowerCase()}, där ${hero} bodde i ett litet hus med ett rött tak.`,
-        `Varje morgon tittade ${hero} ut genom fönstret och undrade vilket äventyr dagen skulle bjuda på.`,
-        `En dag hördes ett litet ljud bakom kullen, och ${hero} gick försiktigt dit för att se.`,
-        `Där satt någon som behövde hjälp, och ${hero} visste precis vad som skulle göras.`,
-        `Tillsammans löste de problemet, steg för steg, med tålamod och ett stort leende.`,
-      ]
-    : [
-        `Once upon a time, in a land full of ${body.theme.toLowerCase()}, ${hero} lived in a little house with a bright red roof.`,
-        `Every morning ${hero} looked out of the window and wondered what the day might bring.`,
-        `One day a small sound came from behind the hill, so ${hero} tiptoed over to see.`,
-        `There sat someone who needed a helping hand, and ${hero} knew just what to do.`,
-        `Together they fixed the problem, one step at a time, with patience and a big smile.`,
-      ];
+  const d = DEMO[req.language] ?? DEMO.en;
+  const theme = req.themes.join(` ${d.and} `);
+  const target = { short: 1000, medium: 1800, long: 3200 }[req.length];
+  const hero = req.heroCount >= 2 ? `{{CHILD}} ${d.and} {{CHILD2}}` : req.heroCount === 1 ? "{{CHILD}}" : d.friend;
+  const lines = d.lines(hero, theme.toLowerCase());
   const paragraphs: string[] = [];
   let words = 0;
   for (let i = 0; words < target; i++) {
@@ -169,10 +195,8 @@ async function demoStory(req: { age: number; themes: string[]; length: StoryLeng
     paragraphs.push(para);
     words += para.split(/\s+/).length;
   }
-  paragraphs.push(sv ? "Och så somnade alla, varma och glada. Snipp snapp snut, så var sagan slut." : "And so, snug and happy, everyone drifted off to sleep. The end.");
-  const t = body.theme.charAt(0).toUpperCase() + body.theme.slice(1);
-  const base = sv ? `Sagan om ${t}` : `The Little Tale of ${t}`;
-  const part = req.previous ? (sv ? ` (del ${req.previous.chapter + 1})` : ` (part ${req.previous.chapter + 1})`) : "";
-  const summary = sv ? `${hero} hjälper någon i ett land fullt av ${body.theme.toLowerCase()}.` : `${hero} helps someone in a land full of ${body.theme.toLowerCase()}.`;
-  return { title: base + part, paragraphs, wordCount: words + 12, summary };
+  paragraphs.push(d.end);
+  const t = theme.charAt(0).toUpperCase() + theme.slice(1);
+  const part = req.previous ? d.part(req.previous.chapter + 1) : "";
+  return { title: d.title(t) + part, paragraphs, wordCount: words + 12, summary: d.summary(hero, theme.toLowerCase()) };
 }

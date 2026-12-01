@@ -1,3 +1,4 @@
+import { CollapsibleChips } from "../components/CollapsibleChips";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Text, TextInput, View } from "react-native";
 import { Body, Button, Chip, ErrorText, FONT, IconButton, Label, Panel, ScreenHeader, Segmented, ToggleRow } from "../components/ui";
@@ -97,11 +98,15 @@ export function Home({
           <Label p={p} hint={s.ageHint}>
             {s.age}
           </Label>
-          <View accessibilityRole="radiogroup" accessibilityLabel={s.age} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {ages.map((a) => (
-              <Chip key={a} p={p} label={String(a)} a11y={s.years(a)} selected={form.age === a} onPress={() => set({ age: a })} />
-            ))}
-          </View>
+          <CollapsibleChips
+            p={p}
+            radio
+            groupLabel={s.age}
+            visible={3}
+            moreA11y={s.showMoreAges}
+            lessLabel={s.showLess}
+            items={ages.map((a) => ({ key: String(a), label: String(a), a11y: s.years(a), selected: form.age === a, onPress: () => set({ age: a }) }))}
+          />
           <ErrorText p={p}>{show("age")}</ErrorText>
         </View>
 
@@ -109,14 +114,17 @@ export function Home({
           <Label p={p} hint={s.themeHint}>
             {s.theme}
           </Label>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {s.chips.map((c) => (
-              <Chip key={c} p={p} label={c} selected={has(c)} onPress={() => toggleTheme(c)} />
-            ))}
-            {customThemes.map((c) => (
-              <Chip key={c} p={p} label={`${c}  ✕`} a11y={s.removeTheme(c)} selected onPress={() => toggleTheme(c)} />
-            ))}
-          </View>
+          <CollapsibleChips
+            p={p}
+            groupLabel={s.theme}
+            visible={4}
+            moreA11y={s.showMoreThemes}
+            lessLabel={s.showLess}
+            items={[
+              ...s.chips.map((c) => ({ key: c, label: c, selected: has(c), onPress: () => toggleTheme(c) })),
+              ...customThemes.map((c) => ({ key: `custom:${c}`, label: `${c}  ✕`, a11y: s.removeTheme(c), selected: true, onPress: () => toggleTheme(c) })),
+            ]}
+          />
           <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
             <TextInput
               accessibilityLabel={s.themePlaceholder}
@@ -156,11 +164,14 @@ export function Home({
           <Label p={p} hint={s.lessonHint}>
             {s.lesson}
           </Label>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {LESSONS.map((l) => (
-              <Chip key={l} p={p} label={s.lessons[l]} selected={form.lessons.includes(l)} onPress={() => toggleLesson(l)} />
-            ))}
-          </View>
+          <CollapsibleChips
+            p={p}
+            groupLabel={s.lesson}
+            visible={3}
+            moreA11y={s.showMoreLessons}
+            lessLabel={s.showLess}
+            items={LESSONS.map((l) => ({ key: l, label: s.lessons[l], selected: form.lessons.includes(l), onPress: () => toggleLesson(l) }))}
+          />
         </View>
 
         <ToggleRow p={p} label={s.tts} hint={s.ttsHint} value={form.tts} onChange={(tts) => set({ tts })} />

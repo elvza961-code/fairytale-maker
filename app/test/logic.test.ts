@@ -135,3 +135,35 @@ describe("buildReadingUnits (names never reach the cloud voice)", () => {
     expect(u[1].text).toBe("Hello Elsa!");
   });
 });
+
+import { fadeTimings, pickVoiceLanguage, shownChips } from "../src/phoneLogic";
+import { STRINGS, translateThemes } from "../src/i18n";
+describe("phone test fixes", () => {
+  const items = Array.from({ length: 12 }, (_, i) => ({ k: i + 1, selected: i === 7 }));
+  it("age row shows 1, 2, 3 plus the picked age, all when expanded", () => {
+    expect(shownChips(items, 3, false).map((x) => x.k)).toEqual([1, 2, 3, 8]);
+    expect(shownChips(items, 3, true)).toHaveLength(12);
+    expect(shownChips(items.slice(0, 4), 3, false)).toHaveLength(4); // never "+1"
+  });
+  it("theme picks follow the language, typed themes are dropped", () => {
+    expect(translateThemes(["Magic", "Pirates", "Friendly dragons"], "en", "sv")).toEqual(["Magi", "Snälla drakar"]);
+    expect(translateThemes(["Magi"], "sv", "bs")).toEqual(["Magija"]);
+    expect(translateThemes(["Pirates"], "en", "en")).toEqual(["Pirates"]);
+  });
+  it("Bosnian strings are complete", () => {
+    const keys = (o: object) => Object.keys(o).sort();
+    expect(keys(STRINGS.bs)).toEqual(keys(STRINGS.en));
+    expect(STRINGS.bs.chips).toHaveLength(STRINGS.en.chips.length);
+  });
+  it("Bosnian device voice falls back to Croatian, then Serbian", () => {
+    expect(pickVoiceLanguage("bs", ["en-US", "hr-HR", "sr-RS"])).toBe("hr-HR");
+    expect(pickVoiceLanguage("bs", ["en-US", "sr_RS"])).toBe("sr-RS");
+    expect(pickVoiceLanguage("bs", ["bs-BA", "hr-HR"])).toBe("bs-BA");
+    expect(pickVoiceLanguage("sv", ["en-US"])).toBe("sv-SE");
+  });
+  it("fades: bedtime is slower, reduce motion is short", () => {
+    expect(fadeTimings(false, false).inContent).toBe(400);
+    expect(fadeTimings(true, false).outContent).toBe(600);
+    expect(fadeTimings(true, true).inContent).toBe(150);
+  });
+});

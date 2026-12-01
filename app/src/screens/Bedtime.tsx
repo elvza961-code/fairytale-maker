@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, FONT, Panel } from "../components/ui";
-import { VOICE_LANG, type Strings } from "../i18n";
+import { cachedVoiceLanguage } from "../deviceVoice";
+import type { Strings } from "../i18n";
 import type { Language } from "../story";
 import { MOTION, SPACE, TYPE, type Palette } from "../theme";
 
@@ -54,7 +55,7 @@ export function Bedtime({
   const say = (text: string) => {
     if (!voice) return;
     void Speech.stop();
-    Speech.speak(text, { language: VOICE_LANG[language], rate: Math.max(0.5, rate * 0.8) });
+    Speech.speak(text, { language: cachedVoiceLanguage(language), rate: Math.max(0.5, rate * 0.8) });
   };
 
   // Drive the phases with one timer per step, so Skip or leaving cleans up everything.

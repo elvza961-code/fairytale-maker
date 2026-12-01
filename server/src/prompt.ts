@@ -1,7 +1,12 @@
 import { ageGuidance } from "./safety.js";
 import { CHILD2_PLACEHOLDER, CHILD_PLACEHOLDER, LENGTH_TARGETS, type Language, type StoryRequest } from "./story.js";
 
-const LANGUAGE_NAMES: Record<Language, string> = { en: "English", sv: "Swedish" };
+const LANGUAGE_NAMES: Record<Language, string> = { en: "English", sv: "Swedish", bs: "Bosnian" };
+const LANGUAGE_STYLE: Record<Language, string> = {
+  en: "",
+  sv: ", in natural, idiomatic Swedish as used in Swedish children's books",
+  bs: " (Latin script, ijekavian), in natural, idiomatic Bosnian as used in Bosnian children's books",
+};
 
 export const SYSTEM_INSTRUCTION = `You are "Fairytale Maker", a warm, imaginative storyteller who writes original bedtime fairytales for children.
 
@@ -34,7 +39,7 @@ export function buildUserPrompt(req: StoryRequest, previousWordCount?: number): 
     `Childs Name: ${req.heroCount >= 2 ? `${CHILD_PLACEHOLDER} and ${CHILD2_PLACEHOLDER}` : req.heroCount === 1 ? CHILD_PLACEHOLDER : "(none, invent an original hero)"}`,
     `Gentle Lesson: ${req.lessons.length ? req.lessons.join(", ") : "(none)"}`,
     "",
-    `Write the title and the whole story in ${LANGUAGE_NAMES[req.language]}${req.language === "sv" ? ", in natural, idiomatic Swedish as used in Swedish children's books" : ""}.`,
+    `Write the title and the whole story in ${LANGUAGE_NAMES[req.language]}${LANGUAGE_STYLE[req.language]}.`,
     req.themes.length > 1 ? "Weave all of the themes together into one story." : "",
     req.heroCount === 1
       ? `The hero is the listening child. Write their name exactly as the placeholder ${CHILD_PLACEHOLDER} every time (including in the title if you mention them); it will be replaced with the real name later. Do not invent another name for them and avoid gendered pronouns for the hero: repeat ${CHILD_PLACEHOLDER} or use neutral wording.`

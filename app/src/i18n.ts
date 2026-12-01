@@ -1,3 +1,4 @@
+import { bs } from "./i18n.bs";
 import type { Language, Lesson, StoryLength } from "./story";
 
 const en = {
@@ -83,7 +84,7 @@ const en = {
   deleteAllConfirm: "Delete every saved story? This can't be undone.",
   settings: "Settings",
   language: "Language",
-  languages: { en: "English", sv: "Svenska" } as Record<Language, string>,
+  languages: { en: "English", sv: "Svenska", bs: "Bosanski" } as Record<Language, string>,
   privacy: "Privacy policy",
   privacyBody:
     "Fairytale Maker has no accounts and no ads. Your child's name, settings and saved stories stay on this device. To write a story we send only the age, themes, length, lessons and language to our server, which asks an AI model for the story. With the soothing online voice, the story text (never names) is sent to our voice provider to create the audio; choose “This device” in Settings to keep it on the phone. For a story picture or the next part of a story, we send the story's title, a short summary and the themes, again never names. We don't store your stories on the server or use them for advertising. If the app crashes, it can send a short technical crash report (never the story or your child's name), which we keep for at most 90 days. You can turn this off under For grown-ups.",
@@ -109,6 +110,10 @@ const en = {
   continueTitle: (t: string) => `Continue: ${t}`,
   part: (n: number) => `Part ${n}`,
   pictureLoading: "Painting a picture…",
+  showMoreAges: (n: number) => `Show ${n} more ages`,
+  showMoreThemes: (n: number) => `Show ${n} more themes`,
+  showMoreLessons: (n: number) => `Show ${n} more lessons`,
+  showLess: "Show less",
   // Developer 2: favourites, PDF, offline voice, nightly limit, goodnight routine
   favourite: "Favourite",
   unfavourite: "Remove from favourites",
@@ -229,7 +234,7 @@ const sv: Strings = {
   deleteAllConfirm: "Radera alla sparade sagor? Det går inte att ångra.",
   settings: "Inställningar",
   language: "Språk",
-  languages: { en: "English", sv: "Svenska" },
+  languages: { en: "English", sv: "Svenska", bs: "Bosanski" },
   privacy: "Integritetspolicy",
   privacyBody:
     "Fairytale Maker har inga konton och ingen reklam. Barnets namn, inställningar och sparade sagor stannar på den här enheten. För att skriva en saga skickar vi bara ålder, teman, längd, lärdomar och språk till vår server, som ber en AI-modell om sagan. Med den lugna onlinerösten skickas sagans text (aldrig namn) till vår röstleverantör för att skapa ljudet; välj ”Enhetens röst” i Inställningar för att behålla den på telefonen. För en sagobild eller nästa del av en saga skickar vi sagans titel, en kort sammanfattning och teman, även då aldrig namn. Vi sparar inte sagorna på servern och använder dem inte för reklam. Om appen kraschar kan den skicka en kort teknisk felrapport (aldrig sagan eller barnets namn), som vi sparar i högst 90 dagar. Du kan stänga av det under För vuxna.",
@@ -255,6 +260,10 @@ const sv: Strings = {
   continueTitle: (t: string) => `Fortsätt: ${t}`,
   part: (n: number) => `Del ${n}`,
   pictureLoading: "Målar en bild…",
+  showMoreAges: (n: number) => `Visa ${n} åldrar till`,
+  showMoreThemes: (n: number) => `Visa ${n} teman till`,
+  showMoreLessons: (n: number) => `Visa ${n} lärdomar till`,
+  showLess: "Visa färre",
   // Developer 2: favourites, PDF, offline voice, nightly limit, goodnight routine
   favourite: "Favorit",
   unfavourite: "Ta bort från favoriter",
@@ -290,5 +299,18 @@ const sv: Strings = {
   crashBody: "Något gick fel. Vi går tillbaka och försöker igen.",
 };
 
-export const STRINGS: Record<Language, Strings> = { en, sv };
-export const VOICE_LANG: Record<Language, string> = { en: "en-GB", sv: "sv-SE" };
+export const STRINGS: Record<Language, Strings> = { en, sv, bs };
+export const VOICE_LANG: Record<Language, string> = { en: "en-GB", sv: "sv-SE", bs: "bs-BA" };
+
+/**
+ * Preset theme chips picked in one language, carried over to another (same chip, new words).
+ * Themes the parent typed in are dropped: they are in the old language.
+ */
+export function translateThemes(themes: string[], from: Language, to: Language): string[] {
+  if (from === to) return themes;
+  const src = STRINGS[from].chips.map((c) => c.toLowerCase());
+  return themes.flatMap((t) => {
+    const i = src.indexOf(t.toLowerCase());
+    return i >= 0 ? [STRINGS[to].chips[i]] : [];
+  });
+}

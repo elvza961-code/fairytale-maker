@@ -4,7 +4,7 @@ import { BackgroundPicker } from "../components/BackgroundPicker";
 import { Body, ScreenHeader, Button, FONT, Label, Panel, Segmented, ToggleRow } from "../components/ui";
 import type { Strings } from "../i18n";
 import { SPEEDS, speedFromRate, type Speed } from "../storage";
-import type { Language, Scene } from "../story";
+import { LANGUAGES, type Language, type Scene } from "../story";
 import type { Palette } from "../theme";
 import { LIMIT_OPTIONS, type NightlyLimit } from "../usageCap";
 import { ParentalGate } from "./Gate";
@@ -65,7 +65,7 @@ export function Settings({
       <Panel p={p} style={{ gap: 22 }}>
         <View>
           <Label p={p}>{s.language}</Label>
-          <Segmented<Language> p={p} label={s.language} value={language} onChange={onLanguage} options={(["en", "sv"] as const).map((l) => ({ value: l, label: s.languages[l] }))} />
+          <Segmented<Language> p={p} label={s.language} value={language} onChange={onLanguage} options={LANGUAGES.map((l) => ({ value: l, label: s.languages[l] }))} />
         </View>
         <View>
           <Label p={p}>{s.speed}</Label>
