@@ -134,7 +134,8 @@ describe.skipIf(!has)("app logic", async () => {
     });
     it("X2 App.tsx builds the story request without the child's name", async () => {
       const src = (await import("node:fs")).readFileSync(path.join(APP_DIR, "App.tsx"), "utf8");
-      const call = src.match(/requestStory\(\{([\s\S]*?)\}\)/)?.[1];
+      // The request body is built inline, or as `const body = {...}` shared with the own-key path.
+      const call = src.match(/requestStory\(\{([\s\S]*?)\}\)/)?.[1] ?? (/requestStory\(body\)/.test(src) ? src.match(/const body = \{([\s\S]*?)\};/)?.[1] : undefined);
       expect(call, "requestStory({...}) call not found in App.tsx").toBeDefined();
       expect(call!.replace(/namedHero:[^,\n]*/, "")).not.toMatch(/childName|form\.name/);
     });

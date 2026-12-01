@@ -6,11 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useColorScheme, View, type ScrollViewInstance } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, requestImage, requestStory, serverFeatures, setServerUrl, type ApiErrorKind, type PreviousPart } from "./src/api";
+import { ApiError, requestImage, requestStory, serverFeatures, setServerUrl, type PreviousPart } from "./src/api";
 import { Background } from "./src/components/Background";
 import { FONT } from "./src/components/ui";
 import { STRINGS } from "./src/i18n";
-import { GenerationError, Home, Writing } from "./src/screens/Home";
+import { GenerationError, Home, Writing, type ErrorKind } from "./src/screens/Home";
+import { KeyError, requestStoryDirect } from "./src/directAi";
+import { getKey } from "./src/keys";
 import { AiConsent, ParentalGate } from "./src/screens/Gate";
 import { Library } from "./src/screens/Library";
 import { Settings as SettingsScreen } from "./src/screens/Settings";
@@ -64,7 +66,7 @@ function Main() {
   const [library, setLibrary] = useState<SavedStory[]>([]);
   const [route, setRoute] = useState<Route>("home");
   const [story, setStory] = useState<SavedStory | null>(null);
-  const [error, setError] = useState<ApiErrorKind>("failed");
+  const [error, setError] = useState<ErrorKind>("failed");
   const [reading, setReading] = useState(false);
   const [cloudVoice, setCloudVoice] = useState(false);
   const [pictures, setPictures] = useState(false);
@@ -200,7 +202,7 @@ function Main() {
       const previous: PreviousPart | undefined = after
         ? { title: after.title, summary: after.summary || after.paragraphs.slice(-2).join(" ").slice(0, 1500), chapter: after.chapter ?? 1 }
         : undefined;
-      const res = await requestStory({
+      const body = {
         age: after?.age ?? form.age!,
         themes: after ? after.themes : themes,
         length: after?.length ?? form.length!,
@@ -208,7 +210,11 @@ function Main() {
         heroCount,
         lessons: after ? (after.lessons ?? []) : form.lessons,
         ...(previous ? { previous } : {}),
-      });
+      };
+      // A grown-up's own AI key: the phone asks that AI company directly (same body, no names).
+      const own = settings.ownAi;
+      const key = own ? await getKey(own.provider) : null;
+      const res = own && key ? await requestStoryDirect(own.provider, key, body, own.model || undefined) : await requestStory(body);
       const saved: SavedStory = {
         id: newId(),
         createdAt: new Date().toISOString(),
@@ -232,7 +238,7 @@ function Main() {
       go("story");
       if (pictures) void paint(saved);
     } catch (e) {
-      setError(e instanceof ApiError ? e.kind : "failed");
+      setError(e instanceof KeyError ? (e.problem === "offline" ? "offline" : `key_${e.problem}`) : e instanceof ApiError ? e.kind : "failed");
       go("error");
     } finally {
       inFlight.current = false;
@@ -328,6 +334,8 @@ function Main() {
         onRoutineAfterStory={(routineAfterStory) => update({ routineAfterStory })}
         crashReports={settings.crashReports ?? true}
         onCrashReports={(crashReports) => update({ crashReports })}
+        ownAi={settings.ownAi ?? null}
+        onOwnAi={(ownAi) => update({ ownAi })}
       />
     );
   else content = <Home p={p} s={s} form={form} onChange={(lastForm) => update({ lastForm })} onCreate={() => void create()} onSettings={() => go("settings")} limitPanel={overLimit ? <NightlyLimitReached p={p} s={s} onLibrary={() => go("library")} /> : undefined} />;

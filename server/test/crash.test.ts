@@ -53,3 +53,16 @@ describe("crash file storage", () => {
     expect(readdirSync(dir)).not.toContain("crash-2026-09-15.jsonl");
   });
 });
+
+describe("crash scrubbing removes API keys (own-key feature)", () => {
+  it.each([
+    "Authorization: Bearer sk-test-Ab3Cd4Ef5Gh6Ij7Kl8Mn9Op0",
+    "sk-ant-api03-Qx7fK2pLm9RtV4wZ8sNb3HcJ5dF1gYe6uAa",
+    "AIzaSyB7qXk2Lm9pRt4Vw8ZsN3bHcJ5d",
+    "x Zt5Kq8Wm2Xp7Lr4Nv9Bs3Hd6Fj1Gc0Ya",
+  ])("%s", (t) => {
+    const out = scrubText(t);
+    expect(out).toContain("<key>");
+    expect(out).not.toMatch(/[A-Za-z0-9_-]{16,}/);
+  });
+});

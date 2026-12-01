@@ -1,6 +1,6 @@
 /**
  * Scrubs a crash report on the device before it is sent: the child's name becomes {{CHILD}},
- * and anything that looks like an email, phone number, URL query or quoted text is removed.
+ * and anything that looks like an API key, email, phone number, URL query or quoted text is removed.
  * The server scrubs again; no story text is ever included.
  */
 export interface CrashReport {
@@ -21,6 +21,10 @@ export function scrubText(t: string, names: readonly string[], max = 300): strin
     out = out.replace(new RegExp(`(?<![\\p{L}])${escapeRe(n)}(?![\\p{L}])`, "giu"), "{{CHILD}}");
   }
   return out
+    // API keys (own-key feature): Bearer tokens, known prefixes, and long letter+digit runs.
+    .replace(/\b(Bearer|Basic)\s+[^\s"'`,;]+/gi, "$1 <key>")
+    .replace(/\b(sk-ant-|sk-proj-|sk-or-|sk-|AIza|xai-)[A-Za-z0-9_-]{8,}/g, "<key>")
+    .replace(/[A-Za-z0-9_-]{24,}/g, (m) => (/[A-Za-z]/.test(m) && /\d/.test(m) ? "<key>" : m))
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "<email>")
     .replace(/(https?:\/\/[^\s?#"')]+)[?#][^\s"')]*/g, "$1")
     .replace(/\+?\d[\d\s-]{7,}\d/g, "<number>")
