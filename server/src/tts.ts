@@ -18,6 +18,12 @@ export const SOOTHING_INSTRUCTIONS =
   "Read this as a bedtime story for a young child: soft, warm and soothing, slow and calm, with gentle pauses between sentences and a quiet, smiling tone. Never sound excited or loud.";
 
 /** OpenAI gpt-4o-mini-tts, voice "sage" with bedtime instructions. */
+const TTS_LANGUAGE: Record<Language, string> = {
+  en: "English",
+  sv: "Swedish; use a natural Swedish accent",
+  bs: "Bosnian; use a natural Bosnian (Sarajevo) accent",
+};
+
 export class OpenAITts implements TtsProvider {
   readonly name = "openai";
   private client: OpenAI;
@@ -34,7 +40,7 @@ export class OpenAITts implements TtsProvider {
       model: this.model,
       voice: this.voice,
       input: text,
-      instructions: `${SOOTHING_INSTRUCTIONS} The text is in ${language === "sv" ? "Swedish; use a natural Swedish accent" : "English"}.`,
+      instructions: `${SOOTHING_INSTRUCTIONS} The text is in ${TTS_LANGUAGE[language]}.`,
       response_format: "mp3",
     });
     return { audio: Buffer.from(await res.arrayBuffer()), mime: "audio/mpeg" };
@@ -56,7 +62,7 @@ export class GeminiTts implements TtsProvider {
   async synthesize(text: string, language: Language): Promise<TtsAudio> {
     const res = await this.ai.models.generateContent({
       model: this.model,
-      contents: `${SOOTHING_INSTRUCTIONS} (${language === "sv" ? "Swedish" : "English"})\n\n${text}`,
+      contents: `${SOOTHING_INSTRUCTIONS} (${TTS_LANGUAGE[language]})\n\n${text}`,
       config: {
         responseModalities: [Modality.AUDIO],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.voice } } },

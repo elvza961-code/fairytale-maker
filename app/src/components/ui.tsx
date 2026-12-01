@@ -181,7 +181,7 @@ export function Segmented<T extends string>({ p, options, value, onChange, label
               shadowOffset: { width: 0, height: 1 },
             }}
           >
-            <Text style={{ fontFamily: FONT, fontSize: 15, fontWeight: sel ? "700" : "500", color: sel ? (p.mode === "light" ? p.text : p.onAccent) : p.text }}>{o.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: FONT, fontSize: 15, fontWeight: sel ? "700" : "500", color: sel ? (p.mode === "light" ? p.text : p.onAccent) : p.text }}>{o.label}</Text>
           </Pressable>
         );
       })}

@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { getLocales } from "expo-localization";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useColorScheme, View, type ScrollViewInstance } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useColorScheme, View, type ScrollViewInstance } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError, requestImage, requestStory, serverFeatures, setServerUrl, type ApiErrorKind, type PreviousPart } from "./src/api";
@@ -25,13 +26,28 @@ import { installCrashReporting, setCrashContext } from "./src/crashReport";
 import { CrashBoundary } from "./src/screens/CrashBoundary";
 
 installCrashReporting();
-import { defaultSettings, loadLibrary, loadSettings, newId, saveLibrary, saveSettings, type Settings } from "./src/storage";
+import { defaultSettings, loadLibrary, loadSettings, newId, saveLibrary, saveSettings, withLanguage, type Settings } from "./src/storage";
 import { heroNames, normaliseTheme, sceneForTheme, storyThemes, type Language, type SavedStory } from "./src/story";
 import { BEDTIME, DARK, LIGHT, MAX_WIDTH, sceneColors } from "./src/theme";
+import { useAppFade } from "./src/appFade";
+import { deviceVoiceLanguage } from "./src/deviceVoice";
+import { LANGUAGES } from "./src/story";
+
+// Keep the splash up until settings and the library are loaded, then fade the app in.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+try {
+  SplashScreen.setOptions({ duration: 300, fade: true });
+} catch {
+  // older native module
+}
 
 type Route = "home" | "writing" | "error" | "story" | "library" | "settings" | "bedtime";
 
-const deviceLanguage = (): Language => (getLocales()[0]?.languageCode === "sv" ? "sv" : "en");
+const deviceLanguage = (): Language => {
+  const code = getLocales()[0]?.languageCode;
+  // Croatian and Serbian phones get Bosnian, the closest of our languages.
+  return code === "sv" ? "sv" : code === "bs" || code === "hr" || code === "sr" ? "bs" : "en";
+};
 
 export default function App() {
   return (
@@ -71,6 +87,9 @@ function Main() {
       setSettings(s);
       setLibrary(l);
       checkServer();
+      void SplashScreen.hideAsync().catch(() => {});
+      // Find the best installed device voice per language (Bosnian falls back to Croatian/Serbian).
+      for (const lang of LANGUAGES) void deviceVoiceLanguage(lang);
     });
   }, []);
 
@@ -99,6 +118,12 @@ function Main() {
 
   // Crash reports read the latest settings; the child's name is scrubbed before sending.
   setCrashContext(() => ({ enabled: !!settings?.aiConsent && (settings?.crashReports ?? false), names: settings?.lastForm.childNames ?? [], route }));
+
+  const fadeAnim = useAppFade(!!settings, !!settings?.bedtime, () => {
+    if (route === "home" || route === "writing") return "exit";
+    go(route === "bedtime" && story ? "story" : "home");
+    return "handled";
+  });
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: scheme === "dark" ? "#000" : "#F2F2F7" }} />;
 
@@ -282,7 +307,13 @@ function Main() {
         onVoice={(voice) => update({ voice })}
         onBackground={(background) => update({ background })}
         storyCount={library.length}
-        onLanguage={(language) => update({ language })}
+        onLanguage={(language) => setSettings((prev) => {
+          // Theme picks follow the new language; typed-in themes are cleared (UAT P3).
+          if (!prev) return prev;
+          const next = withLanguage(prev, language);
+          void saveSettings(next);
+          return next;
+        })}
         onBedtime={(bedtime) => update({ bedtime })}
         onRate={(rate) => update({ rate })}
         onServerUrl={(serverUrl) => {
@@ -324,7 +355,10 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: p.mode === "bedtime" ? p.sky[1] : sceneSet.sky[1] }}>
       <StatusBar style={p.statusBar} />
-      <Background palette={p} scene={scene} still={reading || settings.bedtime} />
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, fadeAnim.sceneStyle]}>
+        <Background palette={p} scene={scene} still={reading || settings.bedtime} />
+      </Animated.View>
+      <Animated.View style={[{ flex: 1 }, fadeAnim.contentStyle]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
           ref={scrollRef}
@@ -388,12 +422,15 @@ function Main() {
                 style={{ minHeight: 48, minWidth: 64, paddingHorizontal: 14, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: active ? p.chip : "transparent" }}
               >
                 <Ionicons name={(active ? icon : `${icon}-outline`) as keyof typeof Ionicons.glyphMap} size={22} color={active ? p.chipText : p.textMuted} />
-                <Text style={{ fontFamily: FONT, fontSize: 11, fontWeight: "600", color: active ? p.chipText : p.textMuted, marginTop: 2 }}>{label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontFamily: FONT, fontSize: 11, fontWeight: "600", color: active ? p.chipText : p.textMuted, marginTop: 2 }}>{label}</Text>
               </Pressable>
             );
           })}
         </View>
       )}
+      </Animated.View>
+      {/* Lights out: fades to black when back closes the app. */}
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#000" }, fadeAnim.overlayStyle]} />
     </View>
   );
 }

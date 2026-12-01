@@ -35,12 +35,22 @@ const BLOCKED_TERMS = [
   "döda", "dödar", "dödade", "död", "mord*", "mörda*", "mördare", "blod*", "vapen", "pistol*", "gevär*", "skjut*", "kniv*",
   "skräck*", "nak*", "sexig*", "porr*", "knark*", "drog*", "alkohol*", "fylla", "självmord*", "skadar sig", "skada sig själv",
   "kidnapp*", "tortyr*", "nazist*", "rasist*", "terrorist*", "jävl*", "helvete*", "fitta", "kuk", "efterbliv*", "cp barn", "lik",
+  // Bosnian (also covers most Croatian and Serbian). Diacritics are stripped before matching.
+  "ubij*", "ubit*", "ubio", "ubila", "ubili", "ubica", "ubice", "ubic*", "ubistv*", "ubojic*", "krv*", "pucnjav*", "pucaj*", "pistolj*",
+  "puska", "puske", "pusku", "oruzj*", "noz", "noza", "nozem", "teroris*", "samoubi*", "smrt", "mrtv*", "lesevi*", "horor*", "zombi*",
+  "goli odrasli", "gola zena", "goli muskarac", "golotinj*", "seks*", "porno*", "erot*", "drog*", "kokain*", "marihuan*", "pijan*", "rakij*",
+  "cigaret*", "otmic*", "mucenj*", "zlostavlj*", "jeb*", "kurac", "kurc*", "picka", "picku", "picke", "govn*", "sranj*", "kurv*", "peder*",
+  "debil*", "nacist*", "rasist*",
   // a few common other languages
   "asesin*", "sangr*", "muerte", "mörder*", "töten", "blut*", "meurtre*", "tuer",
 ];
 
 /** Harmless phrases removed before matching, so they don't trip a stem. */
-const ALLOWED_PHRASES = ["shooting star", "shooting stars", "killer whale", "killer whales", "naket träd"];
+const ALLOWED_PHRASES = [
+  "shooting star", "shooting stars", "killer whale", "killer whales", "naket träd",
+  // Bosnian "drugar" (friend) is not English "drug".
+  "drugar", "drugari", "drugara", "drugaru", "drugarom", "drugarima", "drugarica", "drugarice", "drugaricu", "drugaricom", "drugarstvo",
+];
 
 /** Extra words only checked in generated stories. */
 const STORY_ONLY_BLOCKED = ["killed", "bleeding", "blödde", "dödade"];
@@ -84,7 +94,7 @@ const ALLOWED = ALLOWED_PHRASES.map((p) => new RegExp(`(?:^| )${normalise(p)}(?=
 
 /** Story text may say "president" of a made-up kingdom or "sand"; only theme input is held to those. */
 function REAL_PEOPLE_OK_IN_STORY(term: string) {
-  return ["president", "prime minister", "lik", "död", "döda", "drog*", "skjut*", "dick", "dating", "romantic", "romance", "creepy", "kniv*", "tuer", "vapen"].includes(term);
+  return ["president", "prime minister", "lik", "död", "döda", "drog*", "skjut*", "dick", "dating", "romantic", "romance", "creepy", "kniv*", "tuer", "vapen", "noz", "noza", "nozem", "smrt", "oruzj*"].includes(term);
 }
 
 function findTerms(text: string, matchers: Matcher[]): string[] {

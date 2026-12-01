@@ -85,3 +85,13 @@ export async function saveLibrary(stories: SavedStory[]) {
 export function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
+
+/**
+ * Change the app language. Theme picks are reset (UAT P3, Elvis #7): chip and
+ * typed-in themes are cleared, since they were in the old language.
+ * Age, length, lessons and names are kept. Same language: nothing changes.
+ */
+export function withLanguage(settings: Settings, lang: Language): Settings {
+  if (settings.language === lang) return settings;
+  return { ...settings, language: lang, lastForm: { ...settings.lastForm, themes: [] } };
+}

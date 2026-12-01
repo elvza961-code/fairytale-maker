@@ -357,3 +357,18 @@ describe("v3 story pictures", () => {
     expect(buildImagePrompt({ ...body, language: "en" })).toMatch(/a child and the Moon Dragon/);
   });
 });
+
+describe("Bosnian", () => {
+  it("prompt asks for Bosnian, Latin script", () => {
+    const p = buildUserPrompt({ age: 5, themes: ["zmajevi"], length: "short", language: "bs", lessons: [], heroCount: 1 } as never);
+    expect(p).toMatch(/Bosnian \(Latin script, ijekavian\)/);
+    expect(p).toMatch(/Childs Name: \{\{CHILD\}\}/);
+  });
+  it("story endpoint accepts bs", async () => {
+    const res = await request(createApp({ model: new MockStoryModel(), mock: true })).post("/api/story").send({ age: 5, themes: ["zmajevi i princeze"], length: "short", language: "bs" });
+    expect(res.status).toBe(200);
+    expect(res.body.language).toBe("bs");
+  });
+  it.each(["pucnjava u školi", "samoubistvo", "ubiti djecu", "goli odrasli", "droga", "krv", "horor", "ubica", "jebote"])("blocks %s", (t) => expect(checkTheme(t).ok).toBe(false));
+  it.each(["zmajevi i princeze", "svemirski brod", "šumske životinje", "drugari iz šume", "fudbal i gol", "krevet od oblaka", "ubrati cvijeće"])("allows %s", (t) => expect(checkTheme(t).ok).toBe(true));
+});

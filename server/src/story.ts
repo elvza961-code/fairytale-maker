@@ -10,7 +10,7 @@ export const LENGTH_TARGETS = {
   long: { pages: "6-10", minWords: 2400, maxWords: 4000, passMin: 2200, passMax: 4300 },
 } as const;
 
-export const LANGUAGES = ["en", "sv"] as const;
+export const LANGUAGES = ["en", "sv", "bs"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export const LESSONS = ["kindness", "bravery", "sharing", "honesty", "patience", "friendship"] as const;
