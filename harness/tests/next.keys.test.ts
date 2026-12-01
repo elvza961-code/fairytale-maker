@@ -20,6 +20,8 @@ const KEYS: Record<string, string> = {
   deepseek: "sk-FAKE-deepseek-test-Ab12Cd34Ef56Gh78",
   qwen: "sk-FAKE-qwen-test-Jk90Lm12No34Pq56",
   mistral: "FAKE-mistral-test-Zt5Kq8Wm2Xp7Lr4N",
+  xai: "xai-FAKE-test-Rb7Tc2Vd9We4Xf1Yg6",
+  openrouter: "sk-or-v1-FAKE-test-Mh3Nj8Pk5Ql0Rm7S",
 };
 const NAME = "Amra";
 
@@ -100,6 +102,21 @@ describe("P6/P7/P9 direct path", () => {
         });
       });
     }
+    it("P6 the harness covers every provider the app offers", () => {
+      expect(Object.keys(KEYS).sort()).toEqual([...direct.PROVIDER_IDS].sort());
+    });
+    it.each(Object.keys(KEYS))("P6 %s: requests go only to that provider's own host", async (provider) => {
+      vi.stubGlobal("fetch", reply(200));
+      await direct.requestStoryDirect(provider, KEYS[provider], body).catch(() => {});
+      const info = direct.PROVIDERS[provider];
+      const allowed = info.base ? new URL(info.base).host : provider === "anthropic" ? "api.anthropic.com" : "generativelanguage.googleapis.com";
+      for (const c of calls) expect(new URL(c.url).host).toBe(allowed);
+    });
+    it.each(Object.keys(KEYS))("P6 %s: testKey never logs the key, even when the key is rejected", async (provider) => {
+      vi.stubGlobal("fetch", reply(401));
+      await direct.testKey(provider, KEYS[provider]).catch((e: unknown) => console.error(e));
+      expect(logs.join("\n")).not.toContain(KEYS[provider].slice(-16));
+    });
     it("P9 an unsafe theme is refused on the phone with zero network calls", async () => {
       vi.stubGlobal("fetch", reply(200));
       await expect(direct.requestStoryDirect("openai", KEYS.openai, { ...body, themes: ["dragons", "pucnjava u školi"] })).rejects.toBeTruthy();

@@ -1,6 +1,6 @@
 import type { StoryModel } from "../generator.js";
 import { GeminiImages, MockImages, OpenAIImages, type ImageProvider } from "../images.js";
-import { GeminiTts, MockTts, OpenAITts, type TtsProvider } from "../tts.js";
+import { AzureTts, FallbackTts, GeminiTts, MockTts, OpenAITts, type TtsProvider } from "../tts.js";
 import { AnthropicStoryModel } from "./anthropic.js";
 import { GeminiStoryModel } from "./gemini.js";
 import { MockStoryModel } from "./mock.js";
@@ -29,16 +29,29 @@ export function createModelFromEnv(env: Env, warn: (m: string) => void = console
 }
 
 /**
- * Picks the cloud voice. TTS_PROVIDER = openai | google | mock | none. If unset, uses
- * OpenAI when OPENAI_API_KEY is present, else Gemini TTS when GEMINI_API_KEY is,
- * else none (the app then reads with the device's own voice).
+ * Picks the cloud voice. TTS_PROVIDER = azure | openai | google | mock | none.
+ * If unset: Azure when AZURE_SPEECH_KEY and AZURE_SPEECH_REGION are set (Elvis's choice),
+ * else OpenAI when OPENAI_API_KEY is, else Gemini TTS when GEMINI_API_KEY is, else none
+ * (the app then reads with the device's own voice). With Azure, the other configured
+ * voices are kept as fallbacks if an Azure request fails.
  */
 export function createTtsFromEnv(env: Env): TtsProvider | undefined {
-  const want = (env.TTS_PROVIDER || (env.OPENAI_API_KEY ? "openai" : env.GEMINI_API_KEY ? "google" : "none")).toLowerCase();
+  const azure =
+    env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION
+      ? new AzureTts(env.AZURE_SPEECH_KEY, env.AZURE_SPEECH_REGION, { en: env.AZURE_VOICE_EN, sv: env.AZURE_VOICE_SV, bs: env.AZURE_VOICE_BS }, env.AZURE_SPEECH_RATE || "-12%")
+      : undefined;
+  const openai = env.OPENAI_API_KEY ? new OpenAITts(env.OPENAI_API_KEY, env.TTS_VOICE || "sage", env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", env.OPENAI_BASE_URL) : undefined;
+  const google = env.GEMINI_API_KEY
+    ? new GeminiTts(env.GEMINI_API_KEY, env.TTS_VOICE || "Sulafat", env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts", env.GEMINI_BASE_URL)
+    : undefined;
+  const want = (env.TTS_PROVIDER || (azure ? "azure" : openai ? "openai" : google ? "google" : "none")).toLowerCase();
   if (want === "mock") return new MockTts();
-  if (want === "openai" && env.OPENAI_API_KEY) return new OpenAITts(env.OPENAI_API_KEY, env.TTS_VOICE || "sage", env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", env.OPENAI_BASE_URL);
-  if (want === "google" && env.GEMINI_API_KEY)
-    return new GeminiTts(env.GEMINI_API_KEY, env.TTS_VOICE || "Sulafat", env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts", env.GEMINI_BASE_URL);
+  if (want === "azure" && azure) {
+    const rest = [openai, google].filter((t): t is OpenAITts | GeminiTts => !!t);
+    return rest.length ? new FallbackTts([azure, ...rest]) : azure;
+  }
+  if (want === "openai" && openai) return openai;
+  if (want === "google" && google) return google;
   return undefined;
 }
 

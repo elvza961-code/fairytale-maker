@@ -75,6 +75,77 @@ export class GeminiTts implements TtsProvider {
   }
 }
 
+/** Azure neural voices: the most natural Swedish and the only real Bosnian (bs-BA) voices (Elvis, 2026-12-01). */
+export const AZURE_VOICES: Record<Language, string> = { en: "en-US-AvaNeural", sv: "sv-SE-SofieNeural", bs: "bs-BA-VesnaNeural" };
+const AZURE_LOCALE: Record<Language, string> = { en: "en-US", sv: "sv-SE", bs: "bs-BA" };
+
+const xmlEscape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+
+/** The SSML Azure reads: one voice, a little slower than normal for bedtime. */
+export function azureSsml(text: string, language: Language, voices: Record<Language, string> = AZURE_VOICES, rate = "-12%"): string {
+  const voice = voices[language];
+  const locale = /^[a-z]{2}-[A-Z]{2}/.exec(voice)?.[0] ?? AZURE_LOCALE[language];
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${xmlEscape(voice)}"><prosody rate="${rate}">${xmlEscape(text)}</prosody></voice></speak>`;
+}
+
+/**
+ * Azure AI Speech, REST (no SDK). Needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.
+ * Never logs the text or the key; errors carry only the HTTP status.
+ */
+export class AzureTts implements TtsProvider {
+  readonly name = "azure";
+  private voices: Record<Language, string>;
+  constructor(
+    private key: string,
+    private region: string,
+    voices: Partial<Record<Language, string>> = {},
+    private rate = "-12%",
+    private endpoint = `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
+  ) {
+    this.voices = { ...AZURE_VOICES, ...Object.fromEntries(Object.entries(voices).filter(([, v]) => v)) };
+  }
+  async synthesize(text: string, language: Language): Promise<TtsAudio> {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 60_000);
+    try {
+      const res = await fetch(this.endpoint, {
+        method: "POST",
+        headers: {
+          "Ocp-Apim-Subscription-Key": this.key,
+          "Content-Type": "application/ssml+xml",
+          "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
+          "User-Agent": "fairytale-maker",
+        },
+        body: azureSsml(text, language, this.voices, this.rate),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw Object.assign(new Error(`Azure TTS HTTP ${res.status}`), { status: res.status });
+      return { audio: Buffer.from(await res.arrayBuffer()), mime: "audio/mpeg" };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** Tries each voice in order (Azure first); the next one only runs when the one before fails. */
+export class FallbackTts implements TtsProvider {
+  readonly name: string;
+  constructor(private chain: TtsProvider[]) {
+    this.name = chain[0].name;
+  }
+  async synthesize(text: string, language: Language): Promise<TtsAudio> {
+    let last: unknown;
+    for (const tts of this.chain) {
+      try {
+        return await tts.synthesize(text, language);
+      } catch (e) {
+        last = e;
+      }
+    }
+    throw last;
+  }
+}
+
 /** Wrap 16-bit mono PCM in a WAV header so every player can read it. */
 export function pcmToWav(pcm: Buffer, sampleRate: number): Buffer {
   const h = Buffer.alloc(44);
