@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Language, SavedStory, Scene, StoryForm } from "./story";
-import { translateThemes } from "./i18n";
 
 export interface Settings {
   language: Language;
@@ -88,11 +87,11 @@ export function newId(): string {
 }
 
 /**
- * Change the app language. Theme picks are reset for the new language (UAT P3):
- * preset chips become the same chip in the new language, typed-in themes are cleared.
+ * Change the app language. Theme picks are reset (UAT P3, Elvis #7): chip and
+ * typed-in themes are cleared, since they were in the old language.
  * Age, length, lessons and names are kept. Same language: nothing changes.
  */
 export function withLanguage(settings: Settings, lang: Language): Settings {
   if (settings.language === lang) return settings;
-  return { ...settings, language: lang, lastForm: { ...settings.lastForm, themes: translateThemes(settings.lastForm.themes, settings.language, lang) } };
+  return { ...settings, language: lang, lastForm: { ...settings.lastForm, themes: [] } };
 }

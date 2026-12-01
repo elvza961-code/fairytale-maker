@@ -145,6 +145,19 @@ describe("phone test fixes", () => {
     expect(shownChips(items, 3, true)).toHaveLength(12);
     expect(shownChips(items.slice(0, 4), 3, false)).toHaveLength(4); // never "+1"
   });
+  it("withLanguage clears theme picks and keeps the rest", async () => {
+    const { withLanguage, defaultSettings } = await import("../src/storage");
+    const st = defaultSettings("en");
+    const s1 = { ...st, lastForm: { ...st.lastForm, age: 5, themes: ["Magic", "Pirates"] } };
+    const s2 = withLanguage(s1, "bs");
+    expect(s2.language).toBe("bs");
+    expect(s2.lastForm.themes).toEqual([]);
+    expect(s2.lastForm.age).toBe(5);
+    expect(withLanguage(s1, "en")).toBe(s1);
+  });
+  it("Bosnian device voice ends in English when nothing close is installed", () => {
+    expect(pickVoiceLanguage("bs", ["en-US", "de-DE"])).toBe("en-US");
+  });
   it("theme picks follow the language, typed themes are dropped", () => {
     expect(translateThemes(["Magic", "Pirates", "Friendly dragons"], "en", "sv")).toEqual(["Magi", "Snälla drakar"]);
     expect(translateThemes(["Magi"], "sv", "bs")).toEqual(["Magija"]);

@@ -23,7 +23,7 @@ export function fadeTimings(bedtime: boolean, reduceMotion: boolean) {
 const FALLBACKS: Record<Language, string[]> = {
   en: ["en-GB", "en-US", "en"],
   sv: ["sv-SE", "sv"],
-  bs: ["bs-BA", "bs", "hr-HR", "hr", "sr-Latn-RS", "sr-RS", "sr"],
+  bs: ["bs-BA", "bs", "hr-HR", "hr", "sr-Latn-RS", "sr-RS", "sr", "en-GB", "en-US", "en"],
 };
 
 /** Pick the device voice language from what is installed. Pure, for tests. */
