@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const I=require('./icons.cjs');
+const I=require('./icon-concepts.cjs');
 const full=I.owl;
 // split: defs+rect (bg), stars, owl motif (starts at the body path)
 const iBody=full.indexOf('<path d="M 512 210');
